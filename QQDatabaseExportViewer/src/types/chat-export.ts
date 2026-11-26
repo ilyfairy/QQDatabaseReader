@@ -6,6 +6,8 @@ export type ConversationType =
   | 'AndroidMobileQQGroup'
   | 'AndroidMobileQQPrivate'
   | 'Icalingua'
+  | 'WeComGroup'
+  | 'WeComPrivate'
 
 export type SegmentType =
   | 'Text'

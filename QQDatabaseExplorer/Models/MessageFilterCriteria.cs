@@ -131,20 +131,27 @@ public sealed record MessageDateFilterCell(
     public string MessageCountText => MessageCount > 0 ? MessageCount.ToString() : string.Empty;
 }
 
+/// <param name="PlatformId">平台自己的用户编号 (例如企业微信)，此时 SenderId 只是映射值，显示和头像都用平台信息。</param>
 public sealed record MessageSenderFilterOption(
     uint SenderId,
     string DisplayName,
-    string? NtUid = null)
+    string? NtUid = null,
+    string? PlatformId = null,
+    string? PlatformAvatarUrl = null)
 {
+    public string DisplayId => PlatformId ?? SenderId.ToString();
+
     public string DisplayText => SenderId == 0
         ? DisplayName
-        : string.IsNullOrWhiteSpace(DisplayName) || DisplayName == SenderId.ToString()
-            ? SenderId.ToString()
-            : $"{DisplayName} ({SenderId})";
+        : string.IsNullOrWhiteSpace(DisplayName) || DisplayName == DisplayId
+            ? DisplayId
+            : $"{DisplayName} ({DisplayId})";
 
-    public string? AvatarUrl => SenderId == 0
-        ? null
-        : $"http://q1.qlogo.cn/g?b=qq&nk={SenderId}&s=100";
+    public string? AvatarUrl => PlatformId is not null
+        ? PlatformAvatarUrl
+        : SenderId == 0
+            ? null
+            : $"http://q1.qlogo.cn/g?b=qq&nk={SenderId}&s=100";
 }
 
 public sealed record MessageFilterDialogRequest(
@@ -157,5 +164,6 @@ public sealed record MessageFilterDialogRequest(
         ConversationType is AvaConversationType.Group
             or AvaConversationType.PCQQGroup
             or AvaConversationType.AndroidMobileQQGroup
-            or AvaConversationType.Icalingua;
+            or AvaConversationType.Icalingua
+            or AvaConversationType.WeComGroup;
 }

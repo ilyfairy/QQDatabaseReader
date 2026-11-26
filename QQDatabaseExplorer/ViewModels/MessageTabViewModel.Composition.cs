@@ -49,6 +49,7 @@ public partial class MessageTabViewModel
         _pcqqDisplayMessageFactory = displayComposition.PCQQDisplayMessageFactory;
         _androidMobileQQDisplayMessageFactory = displayComposition.AndroidMobileQQDisplayMessageFactory;
         _icalinguaDisplayMessageFactory = displayComposition.IcalinguaDisplayMessageFactory;
+        _weComDisplayMessageFactory = displayComposition.WeComDisplayMessageFactory;
         _mentionUinResolver = displayComposition.MentionUinResolver;
         _databaseChangeCoordinator = CreateDatabaseChangeCoordinator(
             _qqDatabaseService,
@@ -94,6 +95,7 @@ public partial class MessageTabViewModel
         _qqDatabaseService.DatabaseAdded += OnDatabaseAdded;
         _qqDatabaseService.DatabaseAddedAsync += OnDatabaseAddedAsync;
         _qqDatabaseService.DatabaseRemoved += OnDatabaseRemoved;
+        WeComAvatarLoader.Register(_qqDatabaseService);
         _appSettingsService.SettingsChanged += OnAppSettingsChanged;
     }
 
@@ -141,6 +143,12 @@ public partial class MessageTabViewModel
                 rawId),
             voicePlaybackService.CanPlay,
             voicePlaybackService.GetDurationMilliseconds);
+        var weComDisplayMessageFactory = new WeComDisplayMessageFactory(
+            alwaysShowMessageTime,
+            highlightMentions,
+            databaseService.FindWeComDatabase,
+            voicePlaybackService.CanPlay,
+            voicePlaybackService.GetDurationMilliseconds);
         var mentionUinResolver = new MentionUinResolver(participantResolver);
 
         return new MessageDisplayComposition(
@@ -149,6 +157,7 @@ public partial class MessageTabViewModel
             pcqqDisplayMessageFactory,
             androidMobileQQDisplayMessageFactory,
             icalinguaDisplayMessageFactory,
+            weComDisplayMessageFactory,
             mentionUinResolver);
     }
 
@@ -245,6 +254,7 @@ internal sealed record MessageDisplayComposition(
     PCQQDisplayMessageFactory PCQQDisplayMessageFactory,
     AndroidMobileQQDisplayMessageFactory AndroidMobileQQDisplayMessageFactory,
     IcalinguaDisplayMessageFactory IcalinguaDisplayMessageFactory,
+    WeComDisplayMessageFactory WeComDisplayMessageFactory,
     MentionUinResolver MentionUinResolver);
 
 internal sealed record MessageLoadingComposition(

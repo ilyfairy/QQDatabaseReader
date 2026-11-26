@@ -18,6 +18,7 @@ using QQDatabaseExplorer.Controls;
 using QQDatabaseExplorer.Models;
 using QQDatabaseExplorer.Services;
 using QQDatabaseExplorer.Utilities;
+using QQDatabaseExplorer.ViewModels.MessageTab;
 using QQDatabaseExplorer.ViewModels;
 using QQDatabaseReader.Archives;
 
@@ -75,9 +76,11 @@ public partial class MessageTab : UserControl
         {
             AttachMessageScrollViewer();
             AttachShortcutHost();
+            _viewModel.SetWeComAutoRefresh(true);
         };
         DetachedFromVisualTree += (_, _) =>
         {
+            _viewModel.SetWeComAutoRefresh(false);
             DetachMessageScrollViewer();
             DetachShortcutHost();
             _voicePlaybackService.StateChanged -= VoicePlaybackService_StateChanged;
@@ -1065,7 +1068,7 @@ public partial class MessageTab : UserControl
         var copyId = GetConversationCopyId(group);
         var copyIdMenuItem = new MenuItem
         {
-            Header = IsPrivateConversation(group.ConversationType) ? "复制 QQ号" : "复制群号",
+            Header = ConversationTypeClassifier.IsWeCom(group) ? "复制会话 ID" : IsPrivateConversation(group.ConversationType) ? "复制 QQ号" : "复制群号",
             IsEnabled = !string.IsNullOrWhiteSpace(copyId),
         };
         copyIdMenuItem.Click += async (_, _) =>
@@ -1128,6 +1131,7 @@ public partial class MessageTab : UserControl
                 (-group.IcalinguaRoomId).ToString(),
             AvaConversationType.Icalingua when group.IcalinguaRoomId > 0 =>
                 group.IcalinguaRoomId.ToString(),
+            AvaConversationType.WeComGroup or AvaConversationType.WeComPrivate => group.WeComConversationId ?? string.Empty,
             _ => group.GroupId == 0 ? string.Empty : group.GroupId.ToString(),
         };
     }
@@ -1139,12 +1143,15 @@ public partial class MessageTab : UserControl
 
         e.Handled = true;
 
+        // 企业微信的 SenderId 只是显示用的映射值，复制原始用户编号。
+        var isWeCom = ConversationTypeClassifier.IsWeCom(message.ConversationType);
+        var senderCopyId = isWeCom ? message.RawData?.SenderUid : message.SenderId.ToString();
         var copyQqIdMenuItem = new MenuItem
         {
-            Header = "复制 QQ号",
-            IsEnabled = message.SenderId != 0,
+            Header = isWeCom ? "复制用户 ID" : "复制 QQ号",
+            IsEnabled = message.SenderId != 0 && !string.IsNullOrWhiteSpace(senderCopyId),
         };
-        copyQqIdMenuItem.Click += async (_, _) => await CopyTextToClipboard(message.SenderId.ToString());
+        copyQqIdMenuItem.Click += async (_, _) => await CopyTextToClipboard(senderCopyId ?? string.Empty);
 
         var copyGroupNickNameMenuItem = new MenuItem
         {
@@ -2348,7 +2355,7 @@ public partial class MessageTab : UserControl
         await _clipboard.SetMessageBatchPayloadAsync(this, payload);
     }
 
-    private void ShowMessageToast(string message)
+    internal void ShowMessageToast(string message)
     {
         var requestId = ++_messageToastRequestId;
         MessageToastText.Text = message;

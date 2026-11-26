@@ -52,6 +52,16 @@ internal sealed class LatestMessagePreviewFactory
 
     public string Create(AvaConversationType conversationType, MessageRecord message)
     {
+        // 与读取器生成的会话列表摘要一致：只有群聊的普通消息带发送者名字。
+        if (ConversationTypeClassifier.IsWeCom(conversationType))
+        {
+            return WeComMessagePayload.FromContent(message.Content) is { } weComMessage
+                ? conversationType == AvaConversationType.WeComGroup && !weComMessage.IsSystem
+                    ? AddSenderName(weComMessage.PreviewText, weComMessage.SenderName)
+                    : weComMessage.PreviewText
+                : string.Empty;
+        }
+
         var senderName = FirstNonEmpty(message.SendMemberName, message.SendNickName);
         if (string.IsNullOrWhiteSpace(senderName) && message.SenderId != 0)
         {

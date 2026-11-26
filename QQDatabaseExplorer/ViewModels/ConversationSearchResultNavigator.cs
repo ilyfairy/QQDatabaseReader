@@ -65,6 +65,9 @@ internal sealed class ConversationSearchResultNavigator
                     result.GroupName,
                     clearMessageFilter);
                 return;
+            case AvaConversationType.WeComGroup or AvaConversationType.WeComPrivate:
+                await _messageTabViewModel.JumpToWeComMessageAsync(result, clearMessageFilter);
+                return;
         }
 
         if (result.PrivateConversationId != 0)

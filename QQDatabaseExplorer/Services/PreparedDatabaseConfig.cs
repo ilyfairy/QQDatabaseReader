@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using QQDatabaseExplorer.Models;
 using QQDatabaseReader;
 using QQDatabaseReader.Database;
+using WeComDatabase.Core;
 
 namespace QQDatabaseExplorer.Services;
 
@@ -138,6 +139,8 @@ internal sealed class PreparedDatabaseConfig : IDisposable
 
     public IcalinguaMessageReader? IcalinguaMessageDatabase { get; }
 
+    public WeComMessageReader? WeComMessageDatabase { get; init; }
+
     public string? NtDataPath => NtDatabaseGroup?.NtDataPath;
 
     public string? AndroidQQNtMobileQQPath => NtDatabaseGroup?.AndroidMobileQQPath;
@@ -169,5 +172,6 @@ internal sealed class PreparedDatabaseConfig : IDisposable
         PCQQMessageDatabase?.Dispose();
         AndroidMobileQQMessageDatabase?.Dispose();
         IcalinguaMessageDatabase?.Dispose();
+        WeComMessageDatabase?.Dispose();
     }
 }

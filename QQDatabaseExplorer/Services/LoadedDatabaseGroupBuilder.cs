@@ -21,7 +21,8 @@ internal sealed record LoadedDatabaseGroupBuildContext(
     QQNtDatabaseRuntimeGroup QQNtDatabases,
     PCQQDatabaseRuntimeGroup PCQQDatabase,
     AndroidMobileQQDatabaseRuntimeGroup AndroidMobileQQDatabase,
-    IcalinguaDatabaseRuntimeGroup IcalinguaDatabases);
+    IcalinguaDatabaseRuntimeGroup IcalinguaDatabases,
+    WeComDatabaseRuntimeGroup WeComDatabases);
 
 internal static class LoadedDatabaseGroupBuildContextFactory
 {
@@ -33,7 +34,8 @@ internal static class LoadedDatabaseGroupBuildContextFactory
         IcalinguaDatabaseRuntimeGroup icalinguaDatabases,
         QQNtDatabaseRuntimeGroup qqNtDatabases,
         PCQQDatabaseRuntimeGroup pcqqDatabase,
-        AndroidMobileQQDatabaseRuntimeGroup androidMobileQQDatabase)
+        AndroidMobileQQDatabaseRuntimeGroup androidMobileQQDatabase,
+        WeComDatabaseRuntimeGroup weComDatabases)
     {
         return new LoadedDatabaseGroupBuildContext(
             ntPlatformType,
@@ -48,7 +50,8 @@ internal static class LoadedDatabaseGroupBuildContextFactory
             qqNtDatabases,
             pcqqDatabase,
             androidMobileQQDatabase,
-            icalinguaDatabases);
+            icalinguaDatabases,
+            weComDatabases);
     }
 }
 
@@ -78,6 +81,13 @@ internal static class LoadedDatabaseGroupBuilder
             : CreateLoadedIcalinguaDisplayItems(context.IcalinguaDatabases.Databases);
         if (icalinguaItems.Count > 0)
             groups.Add(new LoadedDatabaseGroup(DatabasePlatformType.Icalingua, icalinguaItems, context.LoadedIcalinguaConfig));
+
+        foreach (var entry in context.WeComDatabases.Entries)
+        {
+            var weComItems = new List<LoadedDatabaseItem> { new(entry.Reader) };
+            AddDisplayItem(weComItems, "账号目录", entry.Reader.AccountDirectory, null, LoadedDatabaseItemKind.WeComAccountPath);
+            groups.Add(new LoadedDatabaseGroup(DatabasePlatformType.WeCom, weComItems, entry.Config, $"企业微信 · {entry.Reader.AccountName}"));
+        }
 
         var qqntItems = context.CurrentQQNTConfig is { } qqntConfig
             ? CreateQQNTDisplayItems(qqntConfig, context)

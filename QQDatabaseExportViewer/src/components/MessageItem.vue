@@ -93,6 +93,9 @@ function resolveSourceLabel(message: ChatExportMessage) {
       return 'AndroidQQ'
     case 'Icalingua':
       return 'Icalingua'
+    case 'WeComGroup':
+    case 'WeComPrivate':
+      return '企业微信'
     default:
       return message.raw.conversationType
   }

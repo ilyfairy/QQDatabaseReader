@@ -58,6 +58,24 @@ public sealed class ChatExportService
     private static readonly ChatExportJsonContext JsonContext = new(JsonOptions);
     private static readonly ChatExportJsonContext JsonOnlyContext = new(JsonOnlyOptions);
 
+    private readonly QQDatabaseService _databaseService;
+
+    public ChatExportService(QQDatabaseService databaseService)
+    {
+        _databaseService = databaseService;
+    }
+
+    /// <summary>企业微信头像的本地缓存文件或库里保存的图片，避免导出时联网。</summary>
+    private (string? File, byte[]? Image)? ResolveLocalAvatar(string url)
+    {
+        foreach (var database in _databaseService.WeComMessageDatabases)
+        {
+            if (database.TryGetAvatar(url, out var file, out var image))
+                return (file, image);
+        }
+        return null;
+    }
+
     public async Task<ChatExportResult> ExportAsync(
         AvaQQGroup conversation,
         IReadOnlyList<AvaQQMessage> messages,
@@ -136,6 +154,7 @@ public sealed class ChatExportService
             exportRoot,
             isJsonOnly ? ChatExportContentOptions.None : options.Content,
             collectForMhtml: options.Format == ChatExportFormat.Mhtml,
+            ResolveLocalAvatar,
             cancellationToken);
 
         ChatExportDocument document;
@@ -1886,6 +1905,7 @@ public sealed class ChatExportService
         private readonly Dictionary<string, MhtmlMediaResource> _mhtmlResources = new(StringComparer.OrdinalIgnoreCase);
         private readonly ChatExportContentOptions _options;
         private readonly bool _collectForMhtml;
+        private readonly Func<string, (string? File, byte[]? Image)?> _resolveLocalAvatar;
         private readonly CancellationToken _cancellationToken;
         private static readonly HttpClient AvatarHttpClient = CreateAvatarHttpClient();
 
@@ -1893,11 +1913,13 @@ public sealed class ChatExportService
             string exportRoot,
             ChatExportContentOptions options,
             bool collectForMhtml,
+            Func<string, (string? File, byte[]? Image)?> resolveLocalAvatar,
             CancellationToken cancellationToken)
         {
             _exportRoot = exportRoot;
             _options = options;
             _collectForMhtml = collectForMhtml;
+            _resolveLocalAvatar = resolveLocalAvatar;
             _cancellationToken = cancellationToken;
         }
 
@@ -1951,7 +1973,9 @@ public sealed class ChatExportService
             if (_downloadedAvatars.TryGetValue(sourceUrl, out var cachedPath))
                 return cachedPath;
 
-            var relativePath = TryDownloadAvatar(sourceUrl);
+            var relativePath = _resolveLocalAvatar(sourceUrl) is { } local
+                ? local.File is { } file ? Copy(file, $"{ExportResourceDirectory}/avatars") : StoreAvatar(sourceUrl, local.Image!, null)
+                : TryDownloadAvatar(sourceUrl);
             RememberCacheEntry(_downloadedAvatars, sourceUrl, relativePath);
             return relativePath;
         }
@@ -2022,6 +2046,11 @@ public sealed class ChatExportService
                 return null;
             }
 
+            return StoreAvatar(sourceUrl, bytes, mediaType);
+        }
+
+        private string? StoreAvatar(string sourceUrl, byte[] bytes, string? mediaType)
+        {
             var extension = GetAvatarExtension(bytes, mediaType);
             if (extension is null)
                 return null;
@@ -2061,9 +2090,11 @@ public sealed class ChatExportService
                 return false;
             }
 
+            // qlogo.cn 是 QQ / 微信头像，qpic.cn 是企业微信头像。
             var host = uri.IdnHost.TrimEnd('.');
             return host.Equals("qlogo.cn", StringComparison.OrdinalIgnoreCase) ||
-                   host.EndsWith(".qlogo.cn", StringComparison.OrdinalIgnoreCase);
+                   host.EndsWith(".qlogo.cn", StringComparison.OrdinalIgnoreCase) ||
+                   host.EndsWith(".qpic.cn", StringComparison.OrdinalIgnoreCase);
         }
 
         private static byte[]? ReadBoundedAvatarBytes(Stream stream, CancellationToken cancellationToken)
@@ -2512,6 +2543,9 @@ public static class ChatExportConversationMatcher
                 CreateGroupKey(Math.Abs(conversation.IcalinguaRoomId).ToString(CultureInfo.InvariantCulture)),
             AvaConversationType.Icalingua when conversation.IcalinguaRoomId > 0 =>
                 CreatePrivateKey(conversation.IcalinguaRoomId.ToString(CultureInfo.InvariantCulture)),
+            // 企业微信会话编号 (R:/S:/...) 与 QQ 号不在一个空间，单独作为一类。
+            AvaConversationType.WeComGroup or AvaConversationType.WeComPrivate when !string.IsNullOrWhiteSpace(conversation.WeComConversationId) =>
+                new ChatExportLogicalConversationKey("wecom", conversation.WeComConversationId),
             _ => default,
         };
     }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.IO;
 using System.Net.Http;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -21,7 +22,9 @@ public class AvatarImage : Image
         AvaloniaProperty.Register<AvatarImage, string?>(nameof(SourceUrl));
 
     private static readonly HttpClient HttpClient = CreateHttpClient();
-    private static readonly ConcurrentDictionary<string, Task<Bitmap?>> BitmapCache = new();
+    private static readonly ConcurrentDictionary<string, Task<IImage?>> BitmapCache = new();
+    private static readonly object SourceLoaderGate = new();
+    private static Func<string, Task<IImage?>?>[] _sourceLoaders = [];
 
     private AvatarSourceKey? _loadingSource;
     private AvatarSourceKey? _currentSource;
@@ -36,6 +39,16 @@ public class AvatarImage : Image
     {
         get => GetValue(SourceUrlProperty);
         set => SetValue(SourceUrlProperty, value);
+    }
+
+    /// <summary>
+    /// 注册头像地址的额外来源，例如平台的本地头像缓存或保存在数据库里的头像。
+    /// 加载器认得这个地址时返回读取任务，否则返回 null，继续按网络地址下载。
+    /// </summary>
+    public static void RegisterSourceLoader(Func<string, Task<IImage?>?> loader)
+    {
+        lock (SourceLoaderGate)
+            _sourceLoaders = [.. _sourceLoaders, loader];
     }
 
     protected override Size ArrangeOverride(Size finalSize)
@@ -87,7 +100,7 @@ public class AvatarImage : Image
         }
     }
 
-    private static async Task<Bitmap?> GetBitmapAsync(AvatarSourceKey source)
+    private static async Task<IImage?> GetBitmapAsync(AvatarSourceKey source)
     {
         var task = BitmapCache.GetOrAdd(source.CacheKey, _ => LoadBitmapAsync(source));
         var bitmap = await task;
@@ -99,7 +112,7 @@ public class AvatarImage : Image
         return bitmap;
     }
 
-    private static async Task<Bitmap?> LoadBitmapAsync(AvatarSourceKey source)
+    private static async Task<IImage?> LoadBitmapAsync(AvatarSourceKey source)
     {
         return source.Kind == AvatarSourceKind.File
             ? await LoadFileBitmapAsync(source.Value)
@@ -122,10 +135,16 @@ public class AvatarImage : Image
         }
     }
 
-    private static async Task<Bitmap?> LoadUrlBitmapAsync(string sourceUrl)
+    private static async Task<IImage?> LoadUrlBitmapAsync(string sourceUrl)
     {
         try
         {
+            foreach (var loader in Volatile.Read(ref _sourceLoaders))
+            {
+                if (loader(sourceUrl) is { } load)
+                    return await load;
+            }
+
             var bytes = await HttpClient.GetByteArrayAsync(sourceUrl);
             using var stream = new MemoryStream(bytes);
             return new Bitmap(stream);

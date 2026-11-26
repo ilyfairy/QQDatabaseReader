@@ -36,6 +36,7 @@ public class RawDatabase : IDisposable
 
     private sqlite3? _db;
     private string? _pcqqVfsName;
+    private ReadOnlySqliteVfs? _readOnlyVfs;
 
     public sqlite3 Database => _db!;
 
@@ -58,6 +59,13 @@ public class RawDatabase : IDisposable
         DatabaseFilePath = dbFilePath;
         UseVFS = useVFS;
         UseImmutableReadOnly = useImmutableReadOnly;
+    }
+
+    /// <summary>使用只读页面源，页面源及 VFS 的生命周期随连接结束。</summary>
+    public RawDatabase(string databaseFilePath, ReadOnlySqliteVfs vfs)
+    {
+        DatabaseFilePath = databaseFilePath;
+        _readOnlyVfs = vfs;
     }
 
     private RawDatabase(string databaseFilePath, byte[] pcqqKey)
@@ -105,7 +113,11 @@ public class RawDatabase : IDisposable
         sqlite3? openedDatabase = null;
         try
         {
-            if (UsePCQQVFS)
+            if (_readOnlyVfs is not null)
+            {
+                vfsName = _readOnlyVfs.Name;
+            }
+            else if (UsePCQQVFS)
             {
                 _pcqqVfsName = PCQQPageDecryptVfs.Register(PCQQKey!);
                 vfsName = _pcqqVfsName;
@@ -140,6 +152,11 @@ public class RawDatabase : IDisposable
             }
 
             _db = openedDatabase;
+            if (_readOnlyVfs is not null)
+            {
+                ExecuteSqlOrThrow(Database, "PRAGMA temp_store=MEMORY", "设置内存临时存储失败");
+                ExecuteSqlOrThrow(Database, "PRAGMA query_only=ON", "设置只读查询失败");
+            }
             // 归档里不能建 -shm; 独占模式下 SQLite 把 WAL 索引放在进程内存里, 要在第一次读库之前设置
             if (IsInArchive || ExclusiveLocking)
                 ExecuteSqlOrThrow(Database, "PRAGMA locking_mode = EXCLUSIVE;", "设置独占锁模式失败");
@@ -162,6 +179,8 @@ public class RawDatabase : IDisposable
             openedDatabase?.Dispose();
             PCQQPageDecryptVfs.Release(_pcqqVfsName);
             _pcqqVfsName = null;
+            _readOnlyVfs?.Dispose();
+            _readOnlyVfs = null;
             throw;
         }
     }
@@ -1352,6 +1371,8 @@ public class RawDatabase : IDisposable
         {
             PCQQPageDecryptVfs.Release(_pcqqVfsName);
             _pcqqVfsName = null;
+            _readOnlyVfs?.Dispose();
+            _readOnlyVfs = null;
         }
     }
 

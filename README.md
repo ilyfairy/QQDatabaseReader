@@ -44,6 +44,14 @@ AndroidQQNT 的 `nt_msg.db` 密钥通过 `NtUid` + `Rand` 计算. `Rand` 通常�
 
 支持 Icalingua 的 `eqq*.db`. 这类数据库本身不加密, 可以直接打开并浏览聊天记录.
 
+### 企业微信
+
+支持 Windows 企业微信账号目录 (`Data`、`Cache`、`CacheMapping`、`Emotion`、`Avator` 所在的目录). 在“文件 → 打开企业微信数据库”中选择 `Data\message.db`, 账号目录会自动填上. 可以同时打开多个账号.
+
+企业微信正在运行时也可以打开: 只读读取, 不在数据库目录创建任何文件, 解密后的页面只在内存中. 消息页显示期间会自动读取新消息.
+
+成员名、会话名和头像来自同目录的 `user.db`、`session.db`、`company.db`、`avatar_store_v3.db` 和 `Avator` 头像缓存; 图片、文件、视频、语音和表情从本地缓存中查找, 企业微信没有下载过的附件会显示为未找到.
+
 ## 密钥
 
 QQNT 和 PCQQ 都可以在桌面界面中自动获取密钥:

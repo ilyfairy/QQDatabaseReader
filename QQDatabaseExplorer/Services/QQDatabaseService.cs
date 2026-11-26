@@ -86,7 +86,8 @@ public partial class QQDatabaseService
             _icalinguaDatabases,
             _qqNtDatabases,
             _pcqqDatabase,
-            _androidMobileQQDatabase);
+            _androidMobileQQDatabase,
+            _weComDatabases);
     }
 
     private void NotifyDatabaseRemoved(IQQDatabase database)

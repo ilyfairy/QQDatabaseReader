@@ -9,11 +9,18 @@ namespace QQDatabaseExplorer.ViewModels;
 
 public partial class MessageTabViewModel
 {
-    private async Task LoadInitialMessagesAsync(AvaQQGroup conversation, int loadVersion)
+    private async Task LoadInitialMessagesAsync(AvaQQGroup conversation, int loadVersion, bool refreshWeCom = true)
     {
         try
         {
             IsLoadingInitialMessages = true;
+            // 打开企业微信会话前先读取新的写入，显示的就是最新内容。
+            if (refreshWeCom && ConversationTypeClassifier.IsWeCom(conversation))
+            {
+                await RefreshWeComAsync(appendToSelected: false);
+                if (!IsMessageLoadCurrent(conversation, loadVersion))
+                    return;
+            }
             await _messageReloadRunner.RunAsync(
                 conversation,
                 loadVersion,

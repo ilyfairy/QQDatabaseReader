@@ -16,12 +16,18 @@ public sealed class AvaGroupMessageSearchResult
     public string? PCQQTableName { get; init; }
     public string? AndroidMobileQQTableName { get; init; }
     public string? AndroidMobileQQPeerUin { get; init; }
+    public long WeComRoomId { get; init; }
+    public string? WeComConversationId { get; init; }
+    public string? WeComAvatarUrl { get; init; }
+    public string? WeComSenderAvatarUrl { get; init; }
     public string? GroupName { get; init; }
     public string? PeerUid { get; init; }
     public string? SenderUid { get; init; }
     public uint SenderId { get; init; }
     public string? SenderName { get; init; }
     public string PreviewText { get; init; } = string.Empty;
+
+    private bool IsWeCom => ConversationType is AvaConversationType.WeComGroup or AvaConversationType.WeComPrivate;
 
     public bool CanLocate => MessageSeq > 0 && ConversationType switch
     {
@@ -33,6 +39,7 @@ public sealed class AvaGroupMessageSearchResult
             !string.IsNullOrWhiteSpace(AndroidMobileQQPeerUin) &&
             !string.IsNullOrWhiteSpace(AndroidMobileQQTableName),
         AvaConversationType.Icalingua => IcalinguaRoomId != 0,
+        AvaConversationType.WeComGroup or AvaConversationType.WeComPrivate => WeComRoomId != 0,
         _ => false,
     };
 
@@ -46,6 +53,8 @@ public sealed class AvaGroupMessageSearchResult
                 AvaConversationType.Private or AvaConversationType.PCQQPrivate or AvaConversationType.AndroidMobileQQPrivate => "好友",
                 AvaConversationType.Icalingua when IcalinguaRoomId < 0 => "群",
                 AvaConversationType.Icalingua when IcalinguaRoomId > 0 => "好友",
+                AvaConversationType.WeComGroup => "群",
+                AvaConversationType.WeComPrivate => "单聊",
                 _ => string.Empty,
             };
         }
@@ -63,6 +72,8 @@ public sealed class AvaGroupMessageSearchResult
                 AvaConversationType.AndroidMobileQQGroup or AvaConversationType.AndroidMobileQQPrivate =>
                     string.IsNullOrWhiteSpace(AndroidMobileQQPeerUin) ? "未知会话" : AndroidMobileQQPeerUin,
                 AvaConversationType.Icalingua => GetIcalinguaDisplayId(IcalinguaRoomId),
+                AvaConversationType.WeComGroup or AvaConversationType.WeComPrivate =>
+                    string.IsNullOrWhiteSpace(WeComConversationId) ? "未知会话" : WeComConversationId,
                 _ => string.IsNullOrWhiteSpace(PeerUid) ? "未知会话" : PeerUid,
             };
         }
@@ -101,14 +112,17 @@ public sealed class AvaGroupMessageSearchResult
                     $"https://p.qlogo.cn/gh/{-IcalinguaRoomId}/{-IcalinguaRoomId}/640/",
                 AvaConversationType.Icalingua when IcalinguaRoomId > 0 =>
                     $"http://q1.qlogo.cn/g?b=qq&nk={IcalinguaRoomId}&s=100",
+                AvaConversationType.WeComGroup or AvaConversationType.WeComPrivate => WeComAvatarUrl ?? string.Empty,
                 _ => string.Empty,
             };
         }
     }
 
-    public string? SenderAvatarUrl => SenderId == 0
-        ? null
-        : $"http://q1.qlogo.cn/g?b=qq&nk={SenderId}&s=100";
+    public string? SenderAvatarUrl => IsWeCom
+        ? WeComSenderAvatarUrl
+        : SenderId == 0
+            ? null
+            : $"http://q1.qlogo.cn/g?b=qq&nk={SenderId}&s=100";
 
     public string SenderText
     {
@@ -146,9 +160,10 @@ public sealed class AvaGroupMessageSearchResult
         }
     }
 
-    public string DetailText => $"{SenderText} | seq {MessageSeq}";
+    // 企业微信的 MessageSeq 是发送时间，不显示。
+    public string DetailText => IsWeCom ? SenderText : $"{SenderText} | seq {MessageSeq}";
 
-    public string GroupMetaText => GroupId == 0 && PrivateConversationId == 0 && IcalinguaRoomId == 0
+    public string GroupMetaText => GroupId == 0 && PrivateConversationId == 0 && IcalinguaRoomId == 0 && WeComRoomId == 0
         ? DetailText
         : $"{GroupDisplayName} | {DetailText}";
 
@@ -186,6 +201,9 @@ public sealed class AvaGroupMessageSearchGroup : ObservableObject
     public string? PCQQTableName { get; init; }
     public string? AndroidMobileQQTableName { get; init; }
     public string? AndroidMobileQQPeerUin { get; init; }
+    public long WeComRoomId { get; init; }
+    public string? WeComConversationId { get; init; }
+    public string? WeComAvatarUrl { get; init; }
     public string? PeerUid { get; init; }
     public string? GroupName { get; init; }
     public string QueryText { get; init; } = string.Empty;
@@ -231,6 +249,8 @@ public sealed class AvaGroupMessageSearchGroup : ObservableObject
                     FirstNonEmpty(GroupName, (-IcalinguaRoomId).ToString()),
                 AvaConversationType.Icalingua when IcalinguaRoomId > 0 =>
                     FirstNonEmpty(GroupName, IcalinguaRoomId.ToString()),
+                AvaConversationType.WeComGroup or AvaConversationType.WeComPrivate =>
+                    FirstNonEmpty(GroupName, WeComConversationId, "未知会话"),
                 _ => FirstNonEmpty(GroupName, PeerUid, "未知会话"),
             };
         }
@@ -256,6 +276,7 @@ public sealed class AvaGroupMessageSearchGroup : ObservableObject
                     $"https://p.qlogo.cn/gh/{-IcalinguaRoomId}/{-IcalinguaRoomId}/640/",
                 AvaConversationType.Icalingua when IcalinguaRoomId > 0 =>
                     $"http://q1.qlogo.cn/g?b=qq&nk={IcalinguaRoomId}&s=100",
+                AvaConversationType.WeComGroup or AvaConversationType.WeComPrivate => WeComAvatarUrl ?? string.Empty,
                 _ => string.Empty,
             };
         }

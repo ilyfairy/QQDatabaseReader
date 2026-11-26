@@ -93,7 +93,8 @@ internal sealed class MessageDatabaseChangeCoordinator
         var removal = _conversationDatabaseSynchronizer.TryRemove(
             database,
             _hasGroupInfoDatabase(),
-            _hasQQNtMessageDatabase());
+            _hasQQNtMessageDatabase(),
+            _getSelectedConversation());
         if (removal.Handled)
         {
             ApplyConversationDatabaseRemoval(removal);

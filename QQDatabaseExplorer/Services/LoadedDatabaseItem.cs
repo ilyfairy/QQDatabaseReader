@@ -28,14 +28,16 @@ public enum LoadedDatabaseItemKind
     AndroidMobileQQChatPicPath,
     IcalinguaMessageDb,
     IcalinguaDataPath,
+    WeComMessageDb,
+    WeComAccountPath,
 }
 
 public sealed class LoadedDatabaseGroup
 {
-    public LoadedDatabaseGroup(DatabasePlatformType platformType, IEnumerable<LoadedDatabaseItem> items, DatabaseConfig? config = null)
+    public LoadedDatabaseGroup(DatabasePlatformType platformType, IEnumerable<LoadedDatabaseItem> items, DatabaseConfig? config = null, string? name = null)
     {
         PlatformType = platformType;
-        Name = GetPlatformDisplayName(platformType);
+        Name = name ?? GetPlatformDisplayName(platformType);
         Items = new ObservableCollection<LoadedDatabaseItem>(items);
         Config = config;
     }
@@ -53,6 +55,7 @@ public sealed class LoadedDatabaseGroup
         return platformType switch
         {
             DatabasePlatformType.AndroidMobileQQ => "AndroidQQ",
+            DatabasePlatformType.WeCom => "企业微信",
             _ => platformType.ToString(),
         };
     }
@@ -87,9 +90,10 @@ public sealed class LoadedDatabaseItem
 
     public LoadedDatabaseItemKind Kind { get; }
 
+    // 企业微信库只在内存中解密，不导出明文副本。
     public bool CanExport => Database is not null &&
-                             Database.DatabaseType != QQDatabaseType.IcalinguaMessage &&
-                             Kind != LoadedDatabaseItemKind.IcalinguaMessageDb;
+                             Database.DatabaseType is not (QQDatabaseType.IcalinguaMessage or QQDatabaseType.WeComMessage) &&
+                             Kind is not (LoadedDatabaseItemKind.IcalinguaMessageDb or LoadedDatabaseItemKind.WeComMessageDb);
 
     private static string GetDatabaseDisplayName(QQDatabaseType databaseType, string filePath)
     {
@@ -101,6 +105,7 @@ public sealed class LoadedDatabaseItem
             QQDatabaseType.PCQQMessage => "Msg3.0.db",
             QQDatabaseType.AndroidMobileQQMessage => Path.GetFileName(filePath),
             QQDatabaseType.IcalinguaMessage => GetIcalinguaDatabaseName(filePath),
+            QQDatabaseType.WeComMessage => "message.db",
             QQDatabaseType.AndroidMessage => "nt_msg.db",
             QQDatabaseType.Message => "nt_msg.db",
             _ => databaseType.ToString(),
@@ -117,6 +122,7 @@ public sealed class LoadedDatabaseItem
             QQDatabaseType.PCQQMessage => LoadedDatabaseItemKind.PCQQMessageDb,
             QQDatabaseType.AndroidMobileQQMessage => LoadedDatabaseItemKind.AndroidMobileQQMessageDb,
             QQDatabaseType.IcalinguaMessage => LoadedDatabaseItemKind.IcalinguaMessageDb,
+            QQDatabaseType.WeComMessage => LoadedDatabaseItemKind.WeComMessageDb,
             QQDatabaseType.AndroidMessage => LoadedDatabaseItemKind.NtMessageDb,
             QQDatabaseType.Message => LoadedDatabaseItemKind.NtMessageDb,
             _ => LoadedDatabaseItemKind.Other,

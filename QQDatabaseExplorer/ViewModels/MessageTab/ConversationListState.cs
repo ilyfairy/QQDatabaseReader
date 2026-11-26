@@ -52,6 +52,8 @@ internal sealed class ConversationListState
                  (group.AndroidMobileQQPeerUin?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false)) ||
                 (group.ConversationType == AvaConversationType.Icalingua &&
                  group.IcalinguaRoomId.ToString().Contains(query, StringComparison.OrdinalIgnoreCase)) ||
+                (ConversationTypeClassifier.IsWeCom(group) &&
+                 (group.WeComConversationId?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false)) ||
                 (group.ConversationType is AvaConversationType.Private or AvaConversationType.PCQQPrivate &&
                  (group.PrivateConversationId.ToString().Contains(query, StringComparison.OrdinalIgnoreCase) ||
                   group.PrivateUin.ToString().Contains(query, StringComparison.OrdinalIgnoreCase) ||
@@ -191,6 +193,7 @@ internal sealed class ConversationListState
                 !string.IsNullOrWhiteSpace(group.AndroidMobileQQPeerUin) &&
                 !string.IsNullOrWhiteSpace(group.AndroidMobileQQTableName),
             AvaConversationType.Icalingua => group.IcalinguaRoomId != 0,
+            AvaConversationType.WeComGroup or AvaConversationType.WeComPrivate => group.WeComRoomId != 0,
             _ => false,
         };
     }

@@ -41,6 +41,8 @@ public partial class DatabaseTabViewModel : ViewModelBase
         try
         {
             await _databaseConfigApplicationService.ApplyAsync(updatedConfig);
+            // 企业微信可以同时打开多个账号，换成另一个 message.db 时原来的账号不会被自动替换。
+            _qqDatabaseService.RemoveReplacedWeComDatabase(group, updatedConfig);
         }
         catch (System.Exception ex)
         {

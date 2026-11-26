@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Threading;
 using QQDatabaseExplorer.Models;
 using QQDatabaseReader;
+using WeComDatabase.Core.Models;
 
 namespace QQDatabaseExplorer.ViewModels;
 
@@ -24,6 +25,7 @@ internal sealed record SearchCursor(
     IcalinguaMessageSearchCursor? IcalinguaCursor = null,
     PCQQMessageSearchCursor? PCQQCursor = null,
     AndroidMobileQQMessageSearchCursor? AndroidMobileQQCursor = null,
+    WeComMessageCursor? WeComCursor = null,
     int ConversationIndex = 0);
 
 internal sealed record ConversationSearchFilter(
@@ -72,6 +74,11 @@ internal static class SearchConversationKey
             ? "android-mobileqq-group:" + peerUin
             : "android-mobileqq-private:" + peerUin;
     }
+
+    public static string WeCom(long roomId)
+    {
+        return "wecom:" + roomId;
+    }
 }
 
 internal enum SearchDatabaseKind
@@ -81,6 +88,7 @@ internal enum SearchDatabaseKind
     Icalingua,
     PCQQ,
     AndroidMobileQQ,
+    WeCom,
 }
 
 internal sealed record PrivateConversationInfo(uint PeerUin, string? PeerUid, string? Name);

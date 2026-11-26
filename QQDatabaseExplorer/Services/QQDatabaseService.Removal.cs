@@ -3,6 +3,7 @@ using System.Linq;
 using QQDatabaseExplorer.Models;
 using QQDatabaseReader;
 using QQDatabaseReader.Database;
+using WeComDatabase.Core;
 
 namespace QQDatabaseExplorer.Services;
 
@@ -21,6 +22,9 @@ public partial class QQDatabaseService
             case DatabasePlatformType.Icalingua:
                 RemoveIcalinguaDatabase();
                 break;
+            case DatabasePlatformType.WeCom:
+                RemoveWeComDatabases(group.Items.Select(static item => item.Database).OfType<WeComMessageReader>());
+                break;
             case DatabasePlatformType.QQNT:
             case DatabasePlatformType.AndroidQQNT:
                 RemoveQQNTDatabases();
@@ -37,8 +41,10 @@ public partial class QQDatabaseService
             databases.Add(AndroidMobileQQMessageDatabase);
         databases.AddRange(_icalinguaDatabases.DatabasesForRemoval);
         databases.AddRange(_qqNtDatabases.DatabasesForRemoval);
+        databases.AddRange(_weComDatabases.Readers);
 
         _qqNtDatabases = QQNtDatabaseRuntimeGroup.Empty;
+        _weComDatabases = WeComDatabaseRuntimeGroup.Empty;
         _pcqqDatabase = PCQQDatabaseRuntimeGroup.Empty;
         _androidMobileQQDatabase = AndroidMobileQQDatabaseRuntimeGroup.Empty;
         _icalinguaDatabases = IcalinguaDatabaseRuntimeGroup.Empty;
@@ -72,7 +78,8 @@ public partial class QQDatabaseService
         return TryRemoveQQNtDatabase(qqDatabase, out removedDatabase) ||
             TryRemovePCQQDatabase(qqDatabase, out removedDatabase) ||
             TryRemoveAndroidMobileQQDatabase(qqDatabase, out removedDatabase) ||
-            TryRemoveIcalinguaDatabase(qqDatabase, out removedDatabase);
+            TryRemoveIcalinguaDatabase(qqDatabase, out removedDatabase) ||
+            TryRemoveWeComDatabase(qqDatabase, out removedDatabase);
     }
 
     private bool TryRemoveQQNtDatabase(IQQDatabase qqDatabase, out IQQDatabase? removedDatabase)

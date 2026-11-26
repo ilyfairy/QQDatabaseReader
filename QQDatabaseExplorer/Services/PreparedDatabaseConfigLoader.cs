@@ -22,6 +22,8 @@ internal static class PreparedDatabaseConfigLoader
                 PrepareAndroidMobileQQ(androidMobile),
             DatabasePlatformType.Icalingua when config.Icalingua is { } icalingua =>
                 PrepareIcalingua(icalingua),
+            DatabasePlatformType.WeCom when config.WeCom is { } weCom =>
+                WeComDatabaseLoader.Prepare(weCom),
             DatabasePlatformType.AndroidQQNT when config.AndroidQQNT is { } android =>
                 PrepareQQNt(android, DatabasePlatformType.AndroidQQNT),
             DatabasePlatformType.QQNT when config.QQNT is { } qqnt =>

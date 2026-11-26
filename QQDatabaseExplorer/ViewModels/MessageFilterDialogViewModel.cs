@@ -284,7 +284,7 @@ public partial class MessageFilterDialogViewModel : ViewModelBase
             .Where(sender =>
                 string.IsNullOrWhiteSpace(query) ||
                 sender.DisplayName.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
-                sender.SenderId.ToString().Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                sender.DisplayId.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                 (sender.NtUid?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false))
             .Take(80)
             .ToArray();

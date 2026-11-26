@@ -33,6 +33,7 @@ public partial class QQDatabaseService
             config.Databases.Add(androidMobileQQConfig);
 
         config.Databases.AddRange(_icalinguaDatabases.CurrentOrLoadedConfigs);
+        config.Databases.AddRange(CreateCurrentWeComConfigs());
 
         return config;
     }

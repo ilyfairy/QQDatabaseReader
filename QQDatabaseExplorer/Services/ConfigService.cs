@@ -196,6 +196,18 @@ public class ConfigService
                         DataPath = CreatePortablePath(config.Icalingua.DataPath, configDirectory),
                     },
             },
+            DatabasePlatformType.WeCom => new DatabaseConfig
+            {
+                Type = DatabasePlatformType.WeCom,
+                WeCom = config.WeCom is null
+                    ? null
+                    : new WeComDatabaseConfig
+                    {
+                        MessageDbPath = CreatePortablePath(config.WeCom.MessageDbPath, configDirectory),
+                        DataPath = CreatePortablePath(config.WeCom.DataPath, configDirectory),
+                        Key = config.WeCom.Key,
+                    },
+            },
             _ => new DatabaseConfig
             {
                 Type = DatabasePlatformType.QQNT,
@@ -261,6 +273,12 @@ public class ConfigService
         {
             icalingua.DatabasePath = ResolveConfigPath(icalingua.DatabasePath, configDirectory);
             icalingua.DataPath = ResolveConfigPath(icalingua.DataPath, configDirectory);
+        }
+
+        if (config.WeCom is { } weCom)
+        {
+            weCom.MessageDbPath = ResolveConfigPath(weCom.MessageDbPath, configDirectory);
+            weCom.DataPath = ResolveConfigPath(weCom.DataPath, configDirectory);
         }
     }
 

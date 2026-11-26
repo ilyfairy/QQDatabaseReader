@@ -35,6 +35,7 @@
                     <MenuItem Header="打开AndroidQQ数据库" Click="OpenAndroidMobileQQMenuItem_Click" />
                     <MenuItem Header="打开AndroidQQNT数据库" Click="OpenAndroidQQNTMenuItem_Click" />
                     <MenuItem Header="打开Icalingua数据库" Click="OpenIcalinguaMenuItem_Click" />
+                    <MenuItem Header="打开企业微信数据库" Click="OpenWeComMenuItem_Click" />
                     <Separator />
                     <MenuItem Header="打开数据库配置" Click="LoadConfigMenuItem_Click" />
                     <MenuItem Header="保存数据库配置" Click="SaveConfigMenuItem_Click" />

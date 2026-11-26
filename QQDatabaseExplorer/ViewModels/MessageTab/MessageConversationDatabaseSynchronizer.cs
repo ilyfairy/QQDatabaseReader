@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using QQDatabaseExplorer.Models;
 using QQDatabaseReader;
 using QQDatabaseReader.Database;
+using WeComDatabase.Core;
 
 namespace QQDatabaseExplorer.ViewModels.MessageTab;
 
@@ -119,6 +120,53 @@ internal sealed class AndroidMobileQQConversationCatalogSource(
         var conversations = await Task.Run(() =>
             directoryLoader.LoadAndroidMobileQQMessageConversations(messageDatabase));
         conversationApplier.ApplyAndroidMobileQQMessageConversations(conversations);
+    }
+}
+
+internal sealed class WeComConversationCatalogSource(
+    MessageConversationListApplier conversationApplier) : IConversationCatalogSource
+{
+    public bool CanApply(IQQDatabase database)
+    {
+        return database is WeComMessageReader;
+    }
+
+    public Task ApplyAsync(IQQDatabase database)
+    {
+        if (database is WeComMessageReader reader)
+            conversationApplier.ApplyWeComConversations(reader.GetConversations());
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>只移除这个账号的会话；正在查看的会话属于其它账号时保留消息和选择。</summary>
+internal sealed class WeComConversationRemovalHandler(
+    MessageConversationListApplier conversationApplier) : IConversationDatabaseRemovalHandler
+{
+    public bool CanRemove(IQQDatabase database)
+    {
+        return database is WeComMessageReader;
+    }
+
+    public ConversationDatabaseRemovalResult Remove(
+        IQQDatabase database,
+        ConversationDatabaseRemovalContext context)
+    {
+        var rooms = ((WeComMessageReader)database).GetConversations().Select(static conversation => conversation.RoomId).ToHashSet();
+        bool BelongsToDatabase(AvaQQGroup conversation) =>
+            ConversationTypeClassifier.IsWeCom(conversation) && rooms.Contains(conversation.WeComRoomId);
+
+        conversationApplier.RemoveConversations(BelongsToDatabase);
+        if (context.SelectedConversation is not { } selected || BelongsToDatabase(selected))
+            return ConversationDatabaseRemovalResults.ClearMessageDatabase;
+        return new ConversationDatabaseRemovalResult(
+            Handled: true,
+            ClearMessages: false,
+            ClearMessageSelection: false,
+            ClearSenderCache: false,
+            ClearAvatarPathCaches: false,
+            ClearGroupSelection: false,
+            RefreshFilteredGroups: true);
     }
 }
 
@@ -260,6 +308,7 @@ internal sealed class MessageConversationDatabaseSynchronizer
             new PCQQConversationCatalogSource(_directoryLoader, _conversationApplier),
             new AndroidMobileQQConversationCatalogSource(_directoryLoader, _conversationApplier),
             new IcalinguaConversationCatalogSource(_directoryLoader, _conversationApplier),
+            new WeComConversationCatalogSource(_conversationApplier),
         ];
         _removalHandlers =
         [
@@ -267,6 +316,7 @@ internal sealed class MessageConversationDatabaseSynchronizer
             new PCQQConversationRemovalHandler(_conversationApplier),
             new AndroidMobileQQConversationRemovalHandler(_conversationApplier),
             new IcalinguaConversationRemovalHandler(_conversationApplier),
+            new WeComConversationRemovalHandler(_conversationApplier),
             new QQNtGroupInfoConversationRemovalHandler(_conversationApplier),
         ];
     }
@@ -285,13 +335,14 @@ internal sealed class MessageConversationDatabaseSynchronizer
     public ConversationDatabaseRemovalResult TryRemove(
         IQQDatabase database,
         bool hasGroupInfoDatabase,
-        bool hasNtMessageDatabase)
+        bool hasNtMessageDatabase,
+        AvaQQGroup? selectedConversation)
     {
         if (_removalHandlers.FirstOrDefault(handler => handler.CanRemove(database)) is not { } removalHandler)
             return default;
 
         return removalHandler.Remove(
             database,
-            new ConversationDatabaseRemovalContext(hasGroupInfoDatabase, hasNtMessageDatabase));
+            new ConversationDatabaseRemovalContext(hasGroupInfoDatabase, hasNtMessageDatabase, selectedConversation));
     }
 }

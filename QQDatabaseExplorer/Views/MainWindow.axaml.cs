@@ -58,6 +58,11 @@ public partial class MainWindow : UrsaWindow
         await _dialogService.ShowOpenDatabaseDialog(platformType: DatabasePlatformType.AndroidMobileQQ);
     }
 
+    private async void OpenWeComMenuItem_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        await _dialogService.ShowOpenDatabaseDialog(platformType: DatabasePlatformType.WeCom);
+    }
+
     private async void OpenIcalinguaMenuItem_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         await _dialogService.ShowOpenDatabaseDialog(platformType: DatabasePlatformType.Icalingua);

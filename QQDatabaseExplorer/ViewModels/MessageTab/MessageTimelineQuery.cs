@@ -16,6 +16,7 @@ internal sealed class MessageTimelineQuery
             new PCQQMessageTimelineProvider(() => databaseSource.PCQQMessageDatabase),
             new AndroidMobileQQMessageTimelineProvider(() => databaseSource.AndroidMobileQQMessageDatabase),
             new IcalinguaMessageTimelineProvider(() => databaseSource.IcalinguaMessageDatabases),
+            new WeComMessageTimelineProvider(databaseSource.FindWeComDatabase),
             new NtMessageTimelineProvider(
                 () => databaseSource.MessageDatabase,
                 () => databaseSource.AndroidMessageDatabase),

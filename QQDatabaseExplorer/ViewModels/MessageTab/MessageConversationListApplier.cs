@@ -4,6 +4,7 @@ using System.Linq;
 using ObservableCollections;
 using QQDatabaseExplorer.Models;
 using QQDatabaseReader;
+using WeComDatabase.Core.Models;
 
 namespace QQDatabaseExplorer.ViewModels.MessageTab;
 
@@ -123,6 +124,39 @@ internal sealed class MessageConversationListApplier
         };
         _groups.Add(conversation);
         return conversation;
+    }
+
+    public AvaQQGroup GetOrCreateWeComConversation(AvaConversationType conversationType, long roomId)
+    {
+        var conversation = _groups.FirstOrDefault(v =>
+            ConversationTypeClassifier.IsWeCom(v.ConversationType) && v.WeComRoomId == roomId);
+        if (conversation is not null)
+            return conversation;
+
+        conversation = new AvaQQGroup
+        {
+            ConversationType = conversationType,
+            WeComRoomId = roomId,
+        };
+        _groups.Add(conversation);
+        return conversation;
+    }
+
+    /// <summary>新增或更新企业微信会话；<paramref name="removedRoomIds"/> 中已经没有消息的会话从列表移除。</summary>
+    public void ApplyWeComConversations(IEnumerable<WeComConversation> items, IReadOnlyCollection<long>? removedRoomIds = null)
+    {
+        foreach (var item in items)
+        {
+            var conversation = GetOrCreateWeComConversation(item.IsGroup ? AvaConversationType.WeComGroup : AvaConversationType.WeComPrivate, item.RoomId);
+            conversation.WeComConversationId = item.ConversationId;
+            conversation.WeComAvatarUrl = item.AvatarUrl;
+            conversation.GroupName = FirstNonEmpty(item.DisplayName, item.ConversationId);
+            conversation.LatestMessageText = item.LatestMessageText;
+            conversation.LatestMessageTime = MessageConversationTime.ClampUnixTime(item.LatestMessageTime);
+            ApplySelectionState(conversation);
+        }
+        if (removedRoomIds is { Count: > 0 })
+            RemoveConversations(conversation => ConversationTypeClassifier.IsWeCom(conversation) && removedRoomIds.Contains(conversation.WeComRoomId));
     }
 
     public void ApplyGroupInfoItems(IReadOnlyList<GroupInfoLoadItem> rawGroups)

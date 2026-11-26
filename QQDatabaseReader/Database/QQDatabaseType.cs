@@ -42,4 +42,5 @@ public enum QQDatabaseType
     /// Legacy Android QQ MobileQQ message database
     /// </summary>
     AndroidMobileQQMessage,
+    WeComMessage,
 }

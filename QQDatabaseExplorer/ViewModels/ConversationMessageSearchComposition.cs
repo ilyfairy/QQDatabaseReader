@@ -33,7 +33,8 @@ internal sealed class ConversationMessageSearchProviderFactory
         HasQqNtFtsDatabase ||
         _databaseService.IcalinguaMessageDatabases is not null ||
         _databaseService.PCQQMessageDatabase is not null ||
-        _databaseService.AndroidMobileQQMessageDatabase is not null;
+        _databaseService.AndroidMobileQQMessageDatabase is not null ||
+        _databaseService.WeComMessageDatabases.Count > 0;
 
     public string ReadyStatusText => HasQqNtFtsDatabase
         ? "输入关键词，支持中文、拼音、首字母、URL"
@@ -48,7 +49,8 @@ internal sealed class ConversationMessageSearchProviderFactory
         return database.DatabaseType is QQDatabaseType.GroupMessageFts
             or QQDatabaseType.IcalinguaMessage
             or QQDatabaseType.PCQQMessage
-            or QQDatabaseType.AndroidMobileQQMessage;
+            or QQDatabaseType.AndroidMobileQQMessage
+            or QQDatabaseType.WeComMessage;
     }
 
     public SearchDatabaseKind GetPreferredKind()
@@ -65,6 +67,9 @@ internal sealed class ConversationMessageSearchProviderFactory
         if (_databaseService.AndroidMobileQQMessageDatabase is not null)
             return SearchDatabaseKind.AndroidMobileQQ;
 
+        if (_databaseService.WeComMessageDatabases.Count > 0)
+            return SearchDatabaseKind.WeCom;
+
         return SearchDatabaseKind.None;
     }
 
@@ -76,6 +81,7 @@ internal sealed class ConversationMessageSearchProviderFactory
             SearchDatabaseKind.Icalingua => _databaseService.IcalinguaMessageDatabases is not null,
             SearchDatabaseKind.PCQQ => _databaseService.PCQQMessageDatabase is not null,
             SearchDatabaseKind.AndroidMobileQQ => _databaseService.AndroidMobileQQMessageDatabase is not null,
+            SearchDatabaseKind.WeCom => _databaseService.WeComMessageDatabases.Count > 0,
             SearchDatabaseKind.None => false,
             _ => false,
         };
@@ -102,6 +108,8 @@ internal sealed class ConversationMessageSearchProviderFactory
                 new PCQQMessageSearchProvider(pcqqDatabase),
             SearchDatabaseKind.AndroidMobileQQ when _databaseService.AndroidMobileQQMessageDatabase is { } androidMobileQQDatabase =>
                 new AndroidMobileQQMessageSearchProvider(androidMobileQQDatabase),
+            SearchDatabaseKind.WeCom when _databaseService.WeComMessageDatabases is { Count: > 0 } weComDatabases =>
+                new WeComMessageSearchProvider(weComDatabases),
             _ => throw new InvalidOperationException("当前没有可用的搜索数据库"),
         };
     }
@@ -351,7 +359,8 @@ internal sealed class ConversationMessageSearchWorkflow
     {
         return conversation.GroupId != 0 ||
             conversation.PrivateConversationId != 0 ||
-            conversation.IcalinguaRoomId != 0;
+            conversation.IcalinguaRoomId != 0 ||
+            conversation.WeComRoomId != 0;
     }
 
     private static AvaGroupMessageSearchResult ApplySenderInfo(
@@ -371,6 +380,10 @@ internal sealed class ConversationMessageSearchWorkflow
             PCQQTableName = result.PCQQTableName,
             AndroidMobileQQTableName = result.AndroidMobileQQTableName,
             AndroidMobileQQPeerUin = result.AndroidMobileQQPeerUin,
+            WeComRoomId = result.WeComRoomId,
+            WeComConversationId = result.WeComConversationId,
+            WeComAvatarUrl = result.WeComAvatarUrl,
+            WeComSenderAvatarUrl = result.WeComSenderAvatarUrl,
             GroupName = result.GroupName,
             PeerUid = result.PeerUid,
             SenderUid = result.SenderUid,

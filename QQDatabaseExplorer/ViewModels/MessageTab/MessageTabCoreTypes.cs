@@ -10,6 +10,7 @@ using QQDatabaseExplorer.Models;
 using QQDatabaseReader;
 using QQDatabaseReader.Database;
 using QQDatabaseReader.Media;
+using WeComDatabase.Core;
 
 namespace QQDatabaseExplorer.ViewModels.MessageTab;
 
@@ -284,7 +285,8 @@ internal readonly record struct ConversationDatabaseRemovalResult(
 
 internal readonly record struct ConversationDatabaseRemovalContext(
     bool HasGroupInfoDatabase,
-    bool HasNtMessageDatabase);
+    bool HasNtMessageDatabase,
+    AvaQQGroup? SelectedConversation);
 
 internal static class ConversationDatabaseRemovalResults
 {
@@ -408,6 +410,16 @@ internal static class ConversationTypeClassifier
     {
         return conversationType is AvaConversationType.AndroidMobileQQGroup or AvaConversationType.AndroidMobileQQPrivate;
     }
+
+    public static bool IsWeCom(AvaQQGroup conversation)
+    {
+        return IsWeCom(conversation.ConversationType);
+    }
+
+    public static bool IsWeCom(AvaConversationType conversationType)
+    {
+        return conversationType is AvaConversationType.WeComGroup or AvaConversationType.WeComPrivate;
+    }
 }
 
 internal static class ConversationCatalogValueHelpers
@@ -456,6 +468,8 @@ internal interface IMessageDatabaseSource
 
     IcalinguaMessageDatabaseSet? IcalinguaMessageDatabases { get; }
 
+    WeComMessageReader? FindWeComDatabase(long roomId);
+
     bool HasNtMessageDatabase { get; }
 }
 
@@ -470,6 +484,8 @@ internal sealed class QQDatabaseServiceMessageDatabaseSource(QQDatabaseService d
     public AndroidMobileQQMessageReader? AndroidMobileQQMessageDatabase => databaseService.AndroidMobileQQMessageDatabase;
 
     public IcalinguaMessageDatabaseSet? IcalinguaMessageDatabases => databaseService.IcalinguaMessageDatabases;
+
+    public WeComMessageReader? FindWeComDatabase(long roomId) => databaseService.FindWeComDatabase(roomId);
 
     public bool HasNtMessageDatabase => MessageDatabase is not null || AndroidMessageDatabase is not null;
 }
@@ -497,6 +513,9 @@ internal sealed class MessageDatabaseAvailability
 
         if (ConversationTypeClassifier.IsIcalingua(conversation))
             return _databaseService.IcalinguaMessageDatabases is not null;
+
+        if (ConversationTypeClassifier.IsWeCom(conversation))
+            return _databaseService.FindWeComDatabase(conversation.WeComRoomId) is not null;
 
         return HasQQNtMessageDatabase;
     }
@@ -634,6 +653,11 @@ internal static class MessageContentKindMatcher
         else if (ConversationTypeClassifier.IsIcalingua(conversation))
         {
             AddIcalinguaKinds(kinds, message);
+        }
+        else if (ConversationTypeClassifier.IsWeCom(conversation))
+        {
+            if (WeComMessagePayload.FromContent(message.Content) is { } weComMessage)
+                WeComMessagePayload.AddContentKinds(kinds, weComMessage);
         }
         else
         {
@@ -860,6 +884,9 @@ internal static class MessageTextFilterMatcher
 
         if (ConversationTypeClassifier.IsAndroidMobileQQ(conversation))
             return AndroidMobileQQMessagePayload.FromContent(message.Content)?.DisplayText ?? string.Empty;
+
+        if (ConversationTypeClassifier.IsWeCom(conversation))
+            return WeComMessagePayload.FromContent(message.Content) is { } weComMessage ? WeComMessagePayload.CreateSearchText(weComMessage) : string.Empty;
 
         if (ConversationTypeClassifier.IsIcalingua(conversation))
         {

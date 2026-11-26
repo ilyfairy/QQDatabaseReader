@@ -16,6 +16,7 @@ internal sealed class MessageFilterOptionProvider
             new PCQQMessageFilterOptionSource(databaseService),
             new AndroidMobileQQMessageFilterOptionSource(databaseService),
             new IcalinguaMessageFilterOptionSource(databaseService),
+            new WeComMessageFilterOptionSource(databaseService),
             new NtMessageFilterOptionSource(databaseService),
         ];
     }

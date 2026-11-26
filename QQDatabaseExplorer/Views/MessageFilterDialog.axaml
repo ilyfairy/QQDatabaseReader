@@ -339,7 +339,7 @@
                                                 <TextBlock
                                                     FontSize="11"
                                                     Foreground="#777"
-                                                    Text="{Binding SenderId}" />
+                                                    Text="{Binding DisplayId}" />
                                             </StackPanel>
                                         </Grid>
                                     </DataTemplate>

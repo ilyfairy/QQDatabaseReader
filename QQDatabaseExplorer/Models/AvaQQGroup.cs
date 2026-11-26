@@ -38,6 +38,17 @@ public partial class AvaQQGroup : ObservableObject
     [ObservableProperty]
     public partial string? IcalinguaDownloadPath { get; set; }
 
+    /// <summary>企业微信会话编号，由账号和原始会话编号算出，跨账号唯一。</summary>
+    [ObservableProperty]
+    public partial long WeComRoomId { get; set; }
+
+    /// <summary>企业微信原始会话编号，例如 R:123、S:1_2。</summary>
+    [ObservableProperty]
+    public partial string? WeComConversationId { get; set; }
+
+    [ObservableProperty]
+    public partial string? WeComAvatarUrl { get; set; }
+
     [ObservableProperty]
     public partial bool IsSelected { get; set; }
 
@@ -53,6 +64,7 @@ public partial class AvaQQGroup : ObservableObject
         AvaConversationType.AndroidMobileQQGroup => $"android-mobileqq-group:{AndroidMobileQQPeerUin}",
         AvaConversationType.AndroidMobileQQPrivate => $"android-mobileqq-private:{AndroidMobileQQPeerUin}",
         AvaConversationType.Icalingua => $"icalingua:{IcalinguaRoomId}",
+        AvaConversationType.WeComGroup or AvaConversationType.WeComPrivate => $"wecom:{WeComRoomId}",
         _ => $"{ConversationType}:{GroupId}:{PrivateConversationId}",
     };
 
@@ -68,7 +80,9 @@ public partial class AvaQQGroup : ObservableObject
                         ? AndroidMobileQQPeerUin
                         : ConversationType == AvaConversationType.Icalingua
                             ? IcalinguaRoomId != 0 ? IcalinguaRoomId.ToString() : null
-                            : GroupId != 0 ? GroupId.ToString() : null;
+                            : ConversationType is AvaConversationType.WeComGroup or AvaConversationType.WeComPrivate
+                                ? WeComConversationId
+                                : GroupId != 0 ? GroupId.ToString() : null;
             return GroupName | fallback ?? string.Empty;
         }
     }
@@ -90,6 +104,7 @@ public partial class AvaQQGroup : ObservableObject
             > 0 => $"https://q1.qlogo.cn/g?b=qq&nk={IcalinguaRoomId}&s=140",
             _ => null,
         },
+        AvaConversationType.WeComGroup or AvaConversationType.WeComPrivate => WeComAvatarUrl,
         _ => null,
     };
 
@@ -188,6 +203,22 @@ public partial class AvaQQGroup : ObservableObject
         OnPropertyChanged(nameof(ConversationKey));
     }
 
+    partial void OnWeComRoomIdChanged(long value)
+    {
+        OnPropertyChanged(nameof(ConversationKey));
+    }
+
+    partial void OnWeComConversationIdChanged(string? value)
+    {
+        OnPropertyChanged(nameof(DisplayName));
+        OnPropertyChanged(nameof(ListDisplayName));
+    }
+
+    partial void OnWeComAvatarUrlChanged(string? value)
+    {
+        OnPropertyChanged(nameof(AvatarUrl));
+    }
+
     partial void OnGroupNameChanged(string? value)
     {
         OnPropertyChanged(nameof(DisplayName));
@@ -214,4 +245,6 @@ public enum AvaConversationType
     AndroidMobileQQGroup,
     AndroidMobileQQPrivate,
     Icalingua,
+    WeComGroup,
+    WeComPrivate,
 }

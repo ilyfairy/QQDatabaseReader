@@ -159,6 +159,14 @@ public partial class MessageTabViewModel
             return;
         }
 
+        // 企业微信的引用在读取时已经定位到原消息行号；原消息不在库里时为 0，无法跳转。
+        if (ConversationTypeClassifier.IsWeCom(conversation))
+        {
+            if (reply.MessageId != 0)
+                await JumpToConversationMessageAsync(conversation, reply.MessageId, reply.MessageSeq, clearMessageFilter: false);
+            return;
+        }
+
         if (!_databaseAvailability.HasQQNtMessageDatabase)
         {
             return;
@@ -221,6 +229,13 @@ public partial class MessageTabViewModel
         if (ConversationTypeClassifier.IsPCQQ(sourceMessage.ConversationType))
         {
             await JumpToPCQQMessageInActiveConversationAsync(sourceMessage, reply);
+            return;
+        }
+
+        if (ConversationTypeClassifier.IsWeCom(sourceMessage.ConversationType))
+        {
+            if (SelectedGroup is { } selectedGroup)
+                await JumpToReplyMessageInConversationAsync(selectedGroup, reply);
             return;
         }
 
@@ -428,6 +443,20 @@ public partial class MessageTabViewModel
         await JumpToConversationMessageAsync(conversation, messageId, messageSeq, clearMessageFilter);
     }
 
+    public async Task JumpToWeComMessageAsync(AvaGroupMessageSearchResult result, bool clearMessageFilter)
+    {
+        if (result.WeComRoomId == 0 || result.MessageId == 0 || !ConversationTypeClassifier.IsWeCom(result.ConversationType))
+            return;
+
+        var conversation = _conversationApplier.GetOrCreateWeComConversation(result.ConversationType, result.WeComRoomId);
+        conversation.WeComConversationId ??= result.WeComConversationId;
+        conversation.WeComAvatarUrl ??= result.WeComAvatarUrl;
+        if (!string.IsNullOrWhiteSpace(result.GroupName) && string.IsNullOrWhiteSpace(conversation.GroupName))
+            conversation.GroupName = result.GroupName;
+
+        await JumpToConversationMessageAsync(conversation, result.MessageId, result.MessageSeq, clearMessageFilter);
+    }
+
     private async Task JumpToIcalinguaMessageAsync(
         long roomId,
         long messageId,
@@ -610,6 +639,14 @@ public partial class MessageTabViewModel
                 IcalinguaRoomId = result.IcalinguaRoomId,
                 GroupName = result.GroupName,
             },
+            AvaConversationType.WeComGroup or AvaConversationType.WeComPrivate when result.WeComRoomId != 0 => new AvaQQGroup
+            {
+                ConversationType = result.ConversationType,
+                WeComRoomId = result.WeComRoomId,
+                WeComConversationId = result.WeComConversationId,
+                WeComAvatarUrl = result.WeComAvatarUrl,
+                GroupName = result.GroupName,
+            },
             _ => null,
         };
     }
@@ -620,7 +657,9 @@ public partial class MessageTabViewModel
                message.MessageSeq == result.MessageSeq &&
                result.ConversationType switch
                {
-                   AvaConversationType.PCQQGroup or AvaConversationType.PCQQPrivate => message.MessageId == result.MessageId,
+                   // 企业微信的 MessageSeq 是秒级发送时间，同一秒可能有多条消息，只按行号匹配。
+                   AvaConversationType.PCQQGroup or AvaConversationType.PCQQPrivate or AvaConversationType.WeComGroup or AvaConversationType.WeComPrivate =>
+                       message.MessageId == result.MessageId,
                    _ => true,
                };
     }

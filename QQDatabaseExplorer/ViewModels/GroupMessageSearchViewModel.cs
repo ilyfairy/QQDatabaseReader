@@ -485,6 +485,7 @@ public partial class GroupMessageSearchViewModel : ViewModelBase
             left.GroupId == right.GroupId &&
             left.PrivateConversationId == right.PrivateConversationId &&
             left.IcalinguaRoomId == right.IcalinguaRoomId &&
+            left.WeComRoomId == right.WeComRoomId &&
             left.PeerUin == right.PeerUin &&
             left.MessageId == right.MessageId &&
             left.MessageSeq == right.MessageSeq;

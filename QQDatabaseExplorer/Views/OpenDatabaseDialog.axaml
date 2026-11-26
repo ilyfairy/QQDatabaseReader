@@ -188,6 +188,44 @@
                     <StackPanel
                         Orientation="Vertical"
                         Spacing="8"
+                        IsVisible="{Binding IsWeCom}">
+                        <DockPanel ToolTip.Tip="企业微信账号目录 Data 文件夹里的 message.db">
+                            <TextBlock Width="152" Text="message.db:" VerticalAlignment="Center" />
+                            <Button
+                                DockPanel.Dock="Right"
+                                Margin="8,0,0,0"
+                                Content="选择"
+                                Click="PickWeComMessageDbButton_Click" />
+                            <TextBox Text="{Binding WeComMessageDbPath}" />
+                        </DockPanel>
+                        <DockPanel ToolTip.Tip="包含 Data、Cache、CacheMapping 的账号目录，用于读取头像和附件；留空时取 message.db 上两级目录">
+                            <TextBlock Width="152" Text="账号目录:" VerticalAlignment="Center" />
+                            <Button
+                                DockPanel.Dock="Right"
+                                Margin="8,0,0,0"
+                                Content="选择"
+                                Click="PickWeComDataPathButton_Click" />
+                            <TextBox Text="{Binding WeComDataPath}" />
+                        </DockPanel>
+                        <DockPanel ToolTip.Tip="32 位十六进制；留空时打开数据库会从正在运行的企业微信读取，且不会保存到配置">
+                            <TextBlock Width="152" Text="密钥:" VerticalAlignment="Center" />
+                            <Button
+                                DockPanel.Dock="Right"
+                                Margin="8,0,0,0"
+                                Content="从企业微信读取"
+                                Command="{Binding ReadWeComKeyCommand}" />
+                            <TextBox Text="{Binding WeComKey}" PlaceholderText="留空则打开时自动读取" />
+                        </DockPanel>
+                        <TextBlock
+                            Margin="152,0,0,0"
+                            Foreground="#777"
+                            Text="{Binding WeComKeyStatus}"
+                            IsVisible="{Binding WeComKeyStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </StackPanel>
+
+                    <StackPanel
+                        Orientation="Vertical"
+                        Spacing="8"
                         IsVisible="{Binding IsPCQQ}">
                         <DockPanel ToolTip.Tip="Msg3.0.db">
                             <TextBlock Width="152" Text="Msg3.0.db:" VerticalAlignment="Center" />

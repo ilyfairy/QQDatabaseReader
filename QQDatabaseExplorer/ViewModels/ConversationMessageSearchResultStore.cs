@@ -203,6 +203,7 @@ internal sealed class ConversationMessageSearchResultStore
             AvaConversationType.AndroidMobileQQGroup or AvaConversationType.AndroidMobileQQPrivate =>
                 SearchConversationKey.AndroidMobileQQ(result.ConversationType, result.AndroidMobileQQPeerUin ?? string.Empty),
             AvaConversationType.Icalingua when result.IcalinguaRoomId != 0 => SearchConversationKey.Icalingua(result.IcalinguaRoomId),
+            AvaConversationType.WeComGroup or AvaConversationType.WeComPrivate => SearchConversationKey.WeCom(result.WeComRoomId),
             _ => result.PeerUid ?? string.Empty,
         };
     }
@@ -218,6 +219,7 @@ internal sealed class ConversationMessageSearchResultStore
             AvaConversationType.AndroidMobileQQGroup or AvaConversationType.AndroidMobileQQPrivate =>
                 SearchConversationKey.AndroidMobileQQ(group.ConversationType, group.AndroidMobileQQPeerUin ?? string.Empty),
             AvaConversationType.Icalingua when group.IcalinguaRoomId != 0 => SearchConversationKey.Icalingua(group.IcalinguaRoomId),
+            AvaConversationType.WeComGroup or AvaConversationType.WeComPrivate => SearchConversationKey.WeCom(group.WeComRoomId),
             _ => group.PeerUid ?? string.Empty,
         };
     }
@@ -241,6 +243,9 @@ internal sealed class ConversationMessageSearchResultStore
             PCQQTableName = first.PCQQTableName,
             AndroidMobileQQTableName = first.AndroidMobileQQTableName,
             AndroidMobileQQPeerUin = first.AndroidMobileQQPeerUin,
+            WeComRoomId = first.WeComRoomId,
+            WeComConversationId = first.WeComConversationId,
+            WeComAvatarUrl = first.WeComAvatarUrl,
             PeerUid = first.PeerUid,
             GroupName = first.GroupName,
             MatchCount = 1,

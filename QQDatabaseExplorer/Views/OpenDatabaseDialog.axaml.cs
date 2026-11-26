@@ -109,6 +109,18 @@ public partial class OpenDatabaseDialog : Window
         }
     }
 
+    private async void PickWeComMessageDbButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (await PickDatabaseFileAsync("选择企业微信 message.db") is { } filePath)
+            ViewModel.UsePickedWeComMessageDbPath(filePath);
+    }
+
+    private async void PickWeComDataPathButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (await PickFolderAsync("选择企业微信账号目录") is { } folderPath)
+            ViewModel.UsePickedWeComDataPath(folderPath);
+    }
+
     private async void PickAndroidMobileQQChatPicPathButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (await PickFolderAsync("选择 chatpic 目录") is { } folderPath)

@@ -38,6 +38,7 @@ public partial class MessageTabViewModel : ViewModelBase
     private readonly PCQQDisplayMessageFactory _pcqqDisplayMessageFactory;
     private readonly AndroidMobileQQDisplayMessageFactory _androidMobileQQDisplayMessageFactory;
     private readonly IcalinguaDisplayMessageFactory _icalinguaDisplayMessageFactory;
+    private readonly WeComDisplayMessageFactory _weComDisplayMessageFactory;
     private readonly MessagePageDisplayBuilder _messagePageDisplayBuilder;
     private readonly MessagePageLoader _messagePageLoader;
     private readonly MessageReloadRunner _messageReloadRunner;
@@ -638,6 +639,11 @@ public partial class MessageTabViewModel : ViewModelBase
             return _icalinguaDisplayMessageFactory.Create(item, conversation);
         }
 
+        if (ConversationTypeClassifier.IsWeCom(conversation))
+        {
+            return _weComDisplayMessageFactory.Create(item, conversation);
+        }
+
         return _qqNtDisplayMessageFactory.Create(
             item,
             conversation,
@@ -713,6 +719,12 @@ internal sealed class MessageWindowLoadState
     public void UpdateNewerAvailability(int loadedCount, int pageSize)
     {
         HasNewerMessages = loadedCount == pageSize;
+    }
+
+    /// <summary>数据库里出现了新消息，下一次向后加载时去读取。</summary>
+    public void MarkNewerAvailable()
+    {
+        HasNewerMessages = true;
     }
 }
 

@@ -30,6 +30,8 @@ public class DatabaseConfig
     public AndroidMobileQQDatabaseConfig? AndroidMobileQQ { get; set; }
 
     public IcalinguaDatabaseConfig? Icalingua { get; set; }
+
+    public WeComDatabaseConfig? WeCom { get; set; }
 }
 
 public enum DatabasePlatformType
@@ -39,6 +41,7 @@ public enum DatabasePlatformType
     AndroidMobileQQ,
     AndroidQQNT,
     Icalingua,
+    WeCom,
 }
 
 public class QQNTDatabaseConfig
@@ -125,6 +128,17 @@ public class AndroidMobileQQDatabaseConfig
     public string? MobileQQPath { get; set; }
 
     public string? ChatPicPath { get; set; }
+}
+
+public class WeComDatabaseConfig
+{
+    public string? MessageDbPath { get; set; }
+
+    /// <summary>账号目录 (含 Data、Cache、CacheMapping)；为空时取 message.db 上两级目录。</summary>
+    public string? DataPath { get; set; }
+
+    /// <summary>32 位十六进制密钥；为空时从正在运行的企业微信读取。</summary>
+    public string? Key { get; set; }
 }
 
 public class IcalinguaDatabaseConfig

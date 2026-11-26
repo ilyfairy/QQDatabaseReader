@@ -36,6 +36,9 @@ public partial class QQDatabaseService
             case DatabasePlatformType.Icalingua:
                 await ApplyPreparedIcalinguaDatabaseAsync(prepared);
                 break;
+            case DatabasePlatformType.WeCom:
+                await ApplyPreparedWeComDatabaseAsync(prepared);
+                break;
             case DatabasePlatformType.QQNT:
             case DatabasePlatformType.AndroidQQNT:
                 await ApplyPreparedQQNTDatabasesAsync(prepared);

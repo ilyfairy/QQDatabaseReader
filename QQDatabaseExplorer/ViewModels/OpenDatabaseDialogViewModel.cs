@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Security.Cryptography;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -21,6 +22,7 @@ public partial class OpenDatabaseDialogViewModel : ViewModelBase
     private const string PCQQMessageDbFileName = "Msg3.0.db";
     private const string PCQQInfoDbFileName = "Info.db";
     private const string IcalinguaDatabasePrefix = "eqq";
+    private const string WeComMessageDbFileName = "message.db";
 
     private readonly IDialogService _dialogService;
     private bool _syncingNtKeys;
@@ -63,6 +65,23 @@ public partial class OpenDatabaseDialogViewModel : ViewModelBase
 
     [ObservableProperty]
     public partial string AndroidMobileQQChatPicPath { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string WeComMessageDbPath { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string WeComDataPath { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string WeComKey { get; set; } = string.Empty;
+
+    /// <summary>从企业微信进程读取密钥时的进度。</summary>
+    [ObservableProperty]
+    public partial string WeComKeyStatus { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ReadWeComKeyCommand))]
+    public partial bool IsReadingWeComKey { get; set; }
 
     [ObservableProperty]
     public partial string Key { get; set; } = string.Empty;
@@ -119,6 +138,8 @@ public partial class OpenDatabaseDialogViewModel : ViewModelBase
 
     public bool IsIcalingua => PlatformType is DatabasePlatformType.Icalingua;
 
+    public bool IsWeCom => PlatformType is DatabasePlatformType.WeCom;
+
     public bool CanFindDatabaseKey => PlatformType is DatabasePlatformType.QQNT or DatabasePlatformType.PCQQ;
 
     public string NtDataPathLabel => IsAndroidQQNT ? "MobileQQ:" : "nt_data:";
@@ -152,6 +173,7 @@ public partial class OpenDatabaseDialogViewModel : ViewModelBase
         { DatabasePlatformType.AndroidMobileQQ, "AndroidQQ" },
         { DatabasePlatformType.AndroidQQNT, "AndroidQQNT" },
         { DatabasePlatformType.Icalingua, "Icalingua" },
+        { DatabasePlatformType.WeCom, "企业微信" },
     };
 
     public ViewModelToken ViewModelToken { get; } = new();
@@ -178,6 +200,15 @@ public partial class OpenDatabaseDialogViewModel : ViewModelBase
         {
             PlatformType = DatabasePlatformType.Icalingua;
             IcalinguaDatabasePath = databaseFilePath;
+            return;
+        }
+
+        // 企业微信账号目录下的 Data\message.db
+        if (string.Equals(fileName, WeComMessageDbFileName, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(Path.GetFileName(Path.GetDirectoryName(databaseFilePath)), "Data", StringComparison.OrdinalIgnoreCase))
+        {
+            PlatformType = DatabasePlatformType.WeCom;
+            UsePickedWeComMessageDbPath(databaseFilePath);
             return;
         }
 
@@ -244,6 +275,65 @@ public partial class OpenDatabaseDialogViewModel : ViewModelBase
                 IcalinguaDatabasePath = icalingua.DatabasePath ?? string.Empty;
                 IcalinguaDataPath = icalingua.DataPath ?? string.Empty;
                 break;
+            case DatabasePlatformType.WeCom when config.WeCom is { } weCom:
+                WeComMessageDbPath = weCom.MessageDbPath ?? string.Empty;
+                WeComDataPath = weCom.DataPath ?? string.Empty;
+                WeComKey = weCom.Key ?? string.Empty;
+                break;
+        }
+    }
+
+    /// <summary>选择 message.db 后，账号目录还没填时取 Data 目录的上一级。</summary>
+    public void UsePickedWeComMessageDbPath(string path)
+    {
+        WeComMessageDbPath = path;
+        if (string.IsNullOrWhiteSpace(WeComDataPath))
+            WeComDataPath = WeComDatabaseLoader.ResolveAccountDirectory(path, null);
+    }
+
+    /// <summary>选择账号目录后，message.db 还没填时取其中的 Data\message.db。</summary>
+    public void UsePickedWeComDataPath(string path)
+    {
+        WeComDataPath = path;
+        var database = Path.Combine(path, "Data", WeComMessageDbFileName);
+        if (string.IsNullOrWhiteSpace(WeComMessageDbPath) && File.Exists(database))
+            WeComMessageDbPath = database;
+    }
+
+    private bool CanReadWeComKey() => !IsReadingWeComKey;
+
+    [RelayCommand(CanExecute = nameof(CanReadWeComKey))]
+    private async Task ReadWeComKeyAsync()
+    {
+        if (!File.Exists(WeComMessageDbPath))
+        {
+            await _dialogService.ShowMessageBox("请先选择企业微信 message.db。", "读取企业微信密钥", ViewModelToken);
+            return;
+        }
+
+        IsReadingWeComKey = true;
+        WeComKeyStatus = "正在从已登录的企业微信读取密钥…";
+        try
+        {
+            var key = await Task.Run(() => WeComDatabaseLoader.ReadKeyAsync(WeComMessageDbPath, new Progress<string>(status => WeComKeyStatus = status)));
+            try
+            {
+                WeComKey = Convert.ToHexString(key);
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(key);
+            }
+            WeComKeyStatus = "已读取密钥";
+        }
+        catch (Exception error)
+        {
+            WeComKeyStatus = string.Empty;
+            await _dialogService.ShowMessageBox(error.Message, "读取企业微信密钥", ViewModelToken);
+        }
+        finally
+        {
+            IsReadingWeComKey = false;
         }
     }
 
@@ -255,6 +345,7 @@ public partial class OpenDatabaseDialogViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsNtPlatform));
         OnPropertyChanged(nameof(IsPCQQ));
         OnPropertyChanged(nameof(IsIcalingua));
+        OnPropertyChanged(nameof(IsWeCom));
         OnPropertyChanged(nameof(CanFindDatabaseKey));
         OnPropertyChanged(nameof(NtDataPathLabel));
         OnPropertyChanged(nameof(NtDataPathToolTip));
@@ -410,6 +501,35 @@ public partial class OpenDatabaseDialogViewModel : ViewModelBase
                     return;
 
                 ResultConfig = CreateIcalinguaConfig();
+            }
+            else if (IsWeCom)
+            {
+                if (!await ValidateRequiredFileAsync(WeComMessageDbPath, "请选择企业微信 message.db", "message.db 文件不存在"))
+                    return;
+
+                var accountDirectory = WeComDatabaseLoader.ResolveAccountDirectory(WeComMessageDbPath, EmptyToNull(WeComDataPath));
+                if (!Directory.Exists(Path.Combine(accountDirectory, "Data")))
+                {
+                    await _dialogService.ShowMessageBox($"账号目录下没有 Data 文件夹，头像和附件会找不到:\n{accountDirectory}", "错误", ViewModelToken);
+                    return;
+                }
+
+                if (!string.IsNullOrWhiteSpace(WeComKey) && !WeComDatabaseLoader.IsValidKeyFormat(WeComKey))
+                {
+                    await _dialogService.ShowMessageBox("企业微信数据库密钥应为 32 位十六进制文本。", "错误", ViewModelToken);
+                    return;
+                }
+
+                ResultConfig = new DatabaseConfig
+                {
+                    Type = DatabasePlatformType.WeCom,
+                    WeCom = new WeComDatabaseConfig
+                    {
+                        MessageDbPath = WeComMessageDbPath,
+                        DataPath = accountDirectory,
+                        Key = EmptyToNull(WeComKey.Trim()),
+                    },
+                };
             }
             else if (IsAndroidMobileQQ)
             {
