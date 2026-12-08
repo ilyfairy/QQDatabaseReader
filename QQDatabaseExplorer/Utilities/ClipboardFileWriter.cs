@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -8,13 +9,19 @@ namespace QQDatabaseExplorer.Utilities;
 
 public static class ClipboardFileWriter
 {
-    public static bool TrySetFile(string? filePath)
+    public static bool TrySetFile(string? filePath) => TrySetFile(filePath, []);
+
+    /// <summary>
+    /// 放一个文件到剪贴板, 同时附带其它格式的数据 (格式名, 内容), 例如 GIF 原始数据和 HTML.
+    /// 系统预定义的格式写成 "#编号", 例如 "#8" 是 CF_DIB
+    /// </summary>
+    public static bool TrySetFile(string? filePath, IReadOnlyList<(string Format, byte[] Data)> extraFormats)
     {
         if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
             return false;
 
         return OperatingSystem.IsWindows() &&
-               WindowsClipboardFileWriter.TrySetFile(Path.GetFullPath(filePath));
+               WindowsClipboardFileWriter.TrySetFile(Path.GetFullPath(filePath), extraFormats);
     }
 
     private static class WindowsClipboardFileWriter
@@ -25,7 +32,7 @@ public static class ClipboardFileWriter
         private const uint CopyDropEffect = 1;
         private const int DropFilesHeaderSize = 20;
 
-        public static bool TrySetFile(string filePath)
+        public static bool TrySetFile(string filePath, IReadOnlyList<(string Format, byte[] Data)> extraFormats)
         {
             for (var attempt = 0; attempt < 6; attempt++)
             {
@@ -33,7 +40,7 @@ public static class ClipboardFileWriter
                 {
                     try
                     {
-                        return SetFileCore(filePath);
+                        return SetFileCore(filePath, extraFormats);
                     }
                     finally
                     {
@@ -47,7 +54,7 @@ public static class ClipboardFileWriter
             return false;
         }
 
-        private static bool SetFileCore(string filePath)
+        private static bool SetFileCore(string filePath, IReadOnlyList<(string Format, byte[] Data)> extraFormats)
         {
             var dropFilesHandle = CreateDropFilesHandle(filePath);
             if (dropFilesHandle == IntPtr.Zero)
@@ -82,7 +89,49 @@ public static class ClipboardFileWriter
                 GlobalFree(dropEffectHandle);
             }
 
+            // 附带的格式写不进去不影响文件本身
+            foreach (var (format, data) in extraFormats)
+            {
+                var formatId = format.StartsWith('#') && uint.TryParse(format.AsSpan(1), out var standardFormat)
+                    ? standardFormat
+                    : RegisterClipboardFormatW(format);
+                if (formatId == 0)
+                    continue;
+
+                var handle = CreateBytesHandle(data);
+                if (handle == IntPtr.Zero)
+                    continue;
+
+                if (SetClipboardData(formatId, handle) == IntPtr.Zero)
+                    GlobalFree(handle);
+            }
+
             return true;
+        }
+
+        private static IntPtr CreateBytesHandle(byte[] data)
+        {
+            var handle = GlobalAlloc(GmemMoveable | GmemZeroinit, (UIntPtr)Math.Max(1, data.Length));
+            if (handle == IntPtr.Zero)
+                return IntPtr.Zero;
+
+            var pointer = GlobalLock(handle);
+            if (pointer == IntPtr.Zero)
+            {
+                GlobalFree(handle);
+                return IntPtr.Zero;
+            }
+
+            try
+            {
+                Marshal.Copy(data, 0, pointer, data.Length);
+            }
+            finally
+            {
+                GlobalUnlock(handle);
+            }
+
+            return handle;
         }
 
         private static IntPtr CreateDropFilesHandle(string filePath)
