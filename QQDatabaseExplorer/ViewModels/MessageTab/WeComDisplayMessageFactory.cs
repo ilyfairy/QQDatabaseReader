@@ -106,9 +106,16 @@ internal sealed class WeComDisplayMessageFactory(
     private AvaQQMessageSegment CreateImage(WeComAttachment image, WeComMessageReader? reader, bool sticker)
     {
         var path = reader?.ResolveAttachment(image);
-        if (path is null)
-            return AvaQQMessageSegment.CreateBrokenImage(image.Width, image.Height, sticker ? "[表情]" : "[图片文件未找到]",
-                sticker ? StickerMaxSize : null, sticker ? StickerMaxSize : null);
+        var segment = path is null
+            ? AvaQQMessageSegment.CreateBrokenImage(image.Width, image.Height, sticker ? "[表情]" : "[图片文件未找到]",
+                sticker ? StickerMaxSize : null, sticker ? StickerMaxSize : null)
+            : CreateLocalImage(path, image, sticker);
+        segment.IsSticker = sticker;
+        return segment;
+    }
+
+    private static AvaQQMessageSegment CreateLocalImage(string path, WeComAttachment image, bool sticker)
+    {
         var size = LocalImageFile.TryGetImageSize(path);
         return AvaQQMessageSegment.CreateImage(path, size?.Width ?? image.Width, size?.Height ?? image.Height, sticker ? "[表情]" : "[图片]",
             sticker ? StickerMaxSize : null, sticker ? StickerMaxSize : null);

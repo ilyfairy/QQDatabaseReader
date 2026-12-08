@@ -2694,6 +2694,14 @@ public partial class MessageTab : UserControl
         _viewModel.IsFilterPanelOpen = e.Value;
     }
 
+    private async void ChatResources_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_viewModel.CreateResourceBrowser() is not { } browser)
+            return;
+
+        await App.Host.Services.GetRequiredService<IDialogService>().ShowChatResources(browser);
+    }
+
     private async void ExportConversation_Click(object? sender, RoutedEventArgs e)
     {
         if (_viewModel.SelectedGroup is not { } group)

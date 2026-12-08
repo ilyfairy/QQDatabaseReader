@@ -214,6 +214,10 @@
                                         ToolTip.Tip="筛选" />
                                 </m3:BadgedBox>
                                 <m3:IconButton
+                                    Click="ChatResources_Click"
+                                    Symbol="PhotoLibrary"
+                                    ToolTip.Tip="聊天资源" />
+                                <m3:IconButton
                                     Click="ExportConversation_Click"
                                     IsEnabled="{Binding !IsExportingConversation}"
                                     Symbol="Download"

@@ -34,13 +34,15 @@ internal static class QqNtMediaMessageSegmentFactory
         var displayText = string.IsNullOrWhiteSpace(segment.MarketFaceName)
             ? "[商城表情]"
             : segment.MarketFaceName;
-        return AvaQQMessageSegment.CreateImage(
+        var image = AvaQQMessageSegment.CreateImage(
             null,
             MessageMediaDisplaySizes.LimitFaceDisplaySize(segment.MarketFaceWidth),
             MessageMediaDisplaySizes.LimitFaceDisplaySize(segment.MarketFaceHeight),
             displayText,
             MessageMediaDisplaySizes.FaceMaxDisplaySize,
             MessageMediaDisplaySizes.FaceMaxDisplaySize);
+        image.IsSticker = true;
+        return image;
     }
 
     public static AvaQQMessageSegment CreateImage(
@@ -48,10 +50,12 @@ internal static class QqNtMediaMessageSegmentFactory
         MessageType messageType,
         SubMessageType subMessageType)
     {
-        return AvaQQMessageSegment.CreateImage(
+        var image = AvaQQMessageSegment.CreateImage(
             null,
             segment.ImageWidth,
             segment.ImageHeight,
             QQMessageDisplayText.CreateSegmentText(segment, messageType, subMessageType));
+        image.IsSticker = MessageMediaSegmentClassifier.IsStickerMessage(subMessageType);
+        return image;
     }
 }

@@ -133,6 +133,24 @@ public class DialogService : IDialogService
         await ShowDialog(view, null, width: 720, height: Math.Clamp(windowHeight - 96, 360, 860), padded: false);
     }
 
+    public async Task ShowChatResources(ChatResourceBrowserViewModel viewModel)
+    {
+        var view = new ChatResourceBrowser(viewModel);
+        view.CloseRequested += (_, _) =>
+        {
+            if (_openDialogs.TryGetValue(view, out var dialog))
+                dialog.IsOpen = false;
+        };
+        var bounds = ResolveMainWindow()?.Bounds ?? new Rect(0, 0, 1280, 800);
+        await ShowDialog(
+            view,
+            null,
+            width: Math.Clamp(bounds.Width - 96, 560, 1180),
+            height: Math.Clamp(bounds.Height - 72, 400, 880),
+            padded: false,
+            canDismiss: view.CanDismiss);
+    }
+
     public async Task ShowOpenDatabaseDialog(
         string? databaseFilePath = null,
         DatabasePlatformType? platformType = null,

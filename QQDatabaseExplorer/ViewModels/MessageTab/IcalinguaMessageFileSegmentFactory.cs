@@ -78,25 +78,30 @@ internal sealed class IcalinguaMessageFileSegmentFactory
         if (isLocalFile)
         {
             var imageSize = LocalImageFile.TryGetImageSize(localPath);
-            return AvaQQMessageSegment.CreateImage(
+            var image = AvaQQMessageSegment.CreateImage(
                 localPath,
                 imageSize?.Width ?? file.Width,
                 imageSize?.Height ?? file.Height,
                 displayText,
                 maxSize,
                 maxSize);
+            image.IsSticker = file.IsFace;
+            return image;
         }
 
         var hasRemoteImage = Uri.TryCreate(file.Url, UriKind.Absolute, out var imageUri) &&
                              (imageUri.Scheme == Uri.UriSchemeHttp || imageUri.Scheme == Uri.UriSchemeHttps);
-        return hasRemoteImage
-            ? AvaQQMessageSegment.CreateText(displayText, linkUrl: file.Url)
-            : AvaQQMessageSegment.CreateBrokenImage(
-                file.Width,
-                file.Height,
-                file.IsFace ? "[动画表情文件未找到]" : "[图片文件未找到]",
-                maxSize,
-                maxSize);
+        if (hasRemoteImage)
+            return AvaQQMessageSegment.CreateText(displayText, linkUrl: file.Url);
+
+        var brokenImage = AvaQQMessageSegment.CreateBrokenImage(
+            file.Width,
+            file.Height,
+            file.IsFace ? "[动画表情文件未找到]" : "[图片文件未找到]",
+            maxSize,
+            maxSize);
+        brokenImage.IsSticker = file.IsFace;
+        return brokenImage;
     }
 
     private AvaQQMessageSegment CreateVideoSegment(

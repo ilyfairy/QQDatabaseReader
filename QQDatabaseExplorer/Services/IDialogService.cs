@@ -21,6 +21,9 @@ public interface IDialogService
     /// <summary>在对话框里显示合并转发的聊天记录; 嵌套的合并转发在同一个对话框里打开</summary>
     Task ShowForwardedMessages(ForwardedMessageCard card, IReadOnlyList<AvaQQMessage> messages);
 
+    /// <summary>在对话框里浏览一个会话的图片, 表情, 视频和文件</summary>
+    Task ShowChatResources(ViewModels.ChatResourceBrowserViewModel viewModel);
+
     Task ShowOpenDatabaseDialog(
         string? databaseFilePath = null,
         DatabasePlatformType? platformType = null,

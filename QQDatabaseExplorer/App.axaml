@@ -135,6 +135,7 @@
         <StyleInclude Source="/Styles/Export.axaml" />
         <StyleInclude Source="/Styles/Databases.axaml" />
         <StyleInclude Source="/Styles/Settings.axaml" />
+        <StyleInclude Source="/Styles/ChatResources.axaml" />
 
         <Style Selector="ScrollViewer">
             <Setter Property="controls:SmoothScrollViewer.IsEnabled" Value="True" />

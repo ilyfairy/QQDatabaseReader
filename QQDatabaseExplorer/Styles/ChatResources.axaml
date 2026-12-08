@@ -1,0 +1,128 @@
+<Styles
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia">
+    <!--  聊天资源对话框: 列表底板, 缩略图格子, 日期标题, 文件行, 空状态和底栏  -->
+
+    <!--  列表底板: 比对话框底色更浅, 和合并转发对话框的消息区一样  -->
+    <Style Selector="Border.resource-gallery">
+        <Setter Property="Background" Value="{StaticResource M3.Surface}" />
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.LargeIncreased}" />
+        <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+
+    <!--  日期分组标题  -->
+    <Style Selector="TextBlock.resource-day">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography LabelLarge}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+        <Setter Property="Margin" Value="4,14,0,8" />
+    </Style>
+
+    <!--  缩略图格子: 相册式的小圆角方格, 图片按比例放在格子中间  -->
+    <Style Selector="m3|Card.resource-cell">
+        <Setter Property="Margin" Value="2" />
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.ExtraSmall}" />
+        <Setter Property="Background" Value="{StaticResource M3.SurfaceContainerLow}" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+    </Style>
+
+    <Style Selector="StackPanel.resource-placeholder">
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Spacing" Value="4" />
+    </Style>
+    <Style Selector="StackPanel.resource-placeholder > m3|MaterialSymbol">
+        <Setter Property="Width" Value="28" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+    </Style>
+    <Style Selector="StackPanel.resource-placeholder > TextBlock">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography BodySmall}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+
+    <!--  视频封面中间的播放标记  -->
+    <Style Selector="Border.resource-play">
+        <Setter Property="Width" Value="36" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Full}" />
+        <Setter Property="Background" Value="#73000000" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.resource-play > m3|MaterialSymbol">
+        <Setter Property="Width" Value="24" />
+        <Setter Property="Height" Value="24" />
+        <Setter Property="Foreground" Value="White" />
+    </Style>
+
+    <!--  右下角的类型标记: GIF, 视频时长  -->
+    <Style Selector="Border.resource-badge">
+        <Setter Property="Margin" Value="0,0,4,4" />
+        <Setter Property="Padding" Value="5,1" />
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.ExtraSmall}" />
+        <Setter Property="Background" Value="#8C000000" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="VerticalAlignment" Value="Bottom" />
+    </Style>
+    <Style Selector="Border.resource-badge > TextBlock">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography LabelSmall}" />
+        <Setter Property="Foreground" Value="White" />
+    </Style>
+
+    <!--  文件行的类型图标  -->
+    <Style Selector="Border.resource-file-icon">
+        <Setter Property="Width" Value="40" />
+        <Setter Property="Height" Value="40" />
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Medium}" />
+        <Setter Property="Background" Value="{StaticResource M3.SecondaryContainer}" />
+    </Style>
+    <Style Selector="Border.resource-file-icon > m3|MaterialSymbol">
+        <Setter Property="Width" Value="22" />
+        <Setter Property="Height" Value="22" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSecondaryContainer}" />
+    </Style>
+    <Style Selector="Border.resource-file-icon.missing">
+        <Setter Property="Background" Value="{StaticResource M3.SurfaceContainerHighest}" />
+    </Style>
+    <Style Selector="Border.resource-file-icon.missing > m3|MaterialSymbol">
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+    </Style>
+
+    <!--  空列表和读取失败  -->
+    <Style Selector="StackPanel.resource-state">
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Spacing" Value="12" />
+        <Setter Property="MaxWidth" Value="420" />
+    </Style>
+    <Style Selector="StackPanel.resource-state > m3|MaterialSymbol">
+        <Setter Property="Width" Value="40" />
+        <Setter Property="Height" Value="40" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+    </Style>
+    <Style Selector="StackPanel.resource-state > TextBlock">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography BodyLarge}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+        <Setter Property="TextAlignment" Value="Center" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <!--  底栏: 数量和扫描进度  -->
+    <Style Selector="StackPanel.resource-footer">
+        <Setter Property="Orientation" Value="Horizontal" />
+        <Setter Property="Spacing" Value="16" />
+        <Setter Property="Height" Value="44" />
+    </Style>
+    <Style Selector="StackPanel.resource-footer TextBlock">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography BodySmall}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="StackPanel.resource-footer > StackPanel">
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+</Styles>

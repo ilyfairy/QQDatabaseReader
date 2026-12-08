@@ -15,6 +15,9 @@ public partial class ImageViewerOverlay : UserControl
 {
     private IInputElement? _previousFocus;
 
+    // 每次打开加一; 淡出结束时用它判断这次关闭期间有没有重新打开
+    private int _showVersion;
+
     public ImageViewerOverlay()
     {
         InitializeComponent();
@@ -22,7 +25,9 @@ public partial class ImageViewerOverlay : UserControl
 
     public void Show(string path)
     {
+        _showVersion++;
         _previousFocus = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
+        IsHitTestVisible = true;
         Viewer.SourcePath = path;
         Viewer.ResetView();
         FileNameText.Text = Path.GetFileName(path);
@@ -37,9 +42,15 @@ public partial class ImageViewerOverlay : UserControl
         if (!IsVisible)
             return;
 
+        // 淡出期间查看器还盖在窗口上: 先不接收点击, 放掉它可能占着的鼠标捕获
+        var version = _showVersion;
+        IsHitTestVisible = false;
+        Viewer.CancelPanning();
         Opacity = 0;
         await Task.Delay(170);
-        if (Opacity > 0)
+        // 原来这里看 Opacity 是否已经是 0, 界面忙时淡出动画还没走完, 查看器就一直留着:
+        // 完全透明, 却拦住整个窗口的点击, 要再按一次 Esc 才消失
+        if (version != _showVersion)
             return;
 
         IsVisible = false;

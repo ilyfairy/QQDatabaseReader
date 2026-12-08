@@ -1,0 +1,368 @@
+<UserControl
+    x:Class="QQDatabaseExplorer.Views.ChatResourceBrowser"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:QQDatabaseExplorer.Controls"
+    xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+    xmlns:models="using:QQDatabaseExplorer.Models"
+    xmlns:vm="using:QQDatabaseExplorer.ViewModels"
+    x:DataType="vm:ChatResourceBrowserViewModel"
+    Focusable="True">
+    <!--
+        一个会话的聊天资源 (窗口内对话框): 分类标签, 日期范围, 去重, 显示无效资源;
+        资源按日期分组从新到旧排, 滚到底自动接着往前扫描. 图片和表情点开在本对话框里查看
+    -->
+    <UserControl.Resources>
+        <!--  缩略图格子: 图片, 表情和视频共用  -->
+        <DataTemplate x:Key="ResourceCellTemplate" x:DataType="models:ChatResourceItem">
+            <m3:Card
+                Classes="resource-cell"
+                Click="Cell_Click"
+                ContextRequested="Cell_ContextRequested"
+                IsClickable="True"
+                ToolTip.Tip="{Binding ToolTipText}">
+                <controls:AspectRatioBox Ratio="1.25">
+                    <Panel>
+                        <controls:ResourceThumbnail
+                            x:Name="Thumb"
+                            SourcePath="{Binding PreviewPath}"
+                            Stretch="Uniform" />
+                        <StackPanel Classes="resource-placeholder" IsVisible="{Binding #Thumb.ShowsPlaceholder}">
+                            <m3:MaterialSymbol Symbol="{Binding PlaceholderSymbol}" />
+                            <TextBlock Text="{Binding PlaceholderText}" />
+                        </StackPanel>
+                        <Border Classes="resource-play" IsVisible="{Binding IsVideo}">
+                            <m3:MaterialSymbol Symbol="PlayArrow" />
+                        </Border>
+                        <Border Classes="resource-badge" IsVisible="{Binding HasBadge}">
+                            <TextBlock Text="{Binding Badge}" />
+                        </Border>
+                    </Panel>
+                </controls:AspectRatioBox>
+            </m3:Card>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
+        <!--  标题, 范围, 开关和关闭  -->
+        <Grid
+            Margin="24,12,12,0"
+            ColumnDefinitions="Auto,*,Auto,Auto,Auto"
+            ColumnSpacing="8">
+            <TextBlock
+                VerticalAlignment="Center"
+                Foreground="{StaticResource M3.OnSurface}"
+                Text="聊天资源"
+                m3:MaterialText.Style="{m3:Typography TitleLarge}" />
+            <controls:UserTextBlock
+                Grid.Column="1"
+                Margin="8,0,0,0"
+                VerticalAlignment="Center"
+                Foreground="{StaticResource M3.OnSurfaceVariant}"
+                Text="{Binding ConversationName}"
+                TextTrimming="CharacterEllipsis"
+                m3:MaterialText.Style="{m3:Typography BodyLarge}" />
+            <CheckBox
+                Grid.Column="2"
+                Content="去重"
+                IsChecked="{Binding Deduplicate}"
+                ToolTip.Tip="同一个文件只保留最近一次出现的" />
+            <CheckBox
+                Grid.Column="3"
+                Content="显示无效资源"
+                IsChecked="{Binding ShowInvalid}"
+                ToolTip.Tip="本地文件已经缺失的资源也列出来" />
+            <m3:IconButton
+                Grid.Column="4"
+                Click="Close_Click"
+                Symbol="Close"
+                ToolTip.Tip="关闭 (Esc)" />
+        </Grid>
+
+        <!--  分类标签和日期范围  -->
+        <Grid
+            Grid.Row="1"
+            Margin="12,4,16,8"
+            ColumnDefinitions="*,Auto"
+            ColumnSpacing="16">
+            <m3:TabRow
+                x:Name="CategoryTabs"
+                MaxWidth="520"
+                HorizontalAlignment="Left"
+                Background="Transparent"
+                SelectedIndex="0"
+                Variant="Secondary">
+                <m3:Tab
+                    Click="CategoryTab_Click"
+                    Content="图片"
+                    ContentLayout="Leading"
+                    Icon="{m3:Symbol Image}"
+                    IsSelected="True"
+                    Tag="{x:Static models:ChatResourceCategory.Image}" />
+                <m3:Tab
+                    Click="CategoryTab_Click"
+                    Content="表情"
+                    ContentLayout="Leading"
+                    Icon="{m3:Symbol AddReaction}"
+                    Tag="{x:Static models:ChatResourceCategory.Sticker}" />
+                <m3:Tab
+                    Click="CategoryTab_Click"
+                    Content="视频"
+                    ContentLayout="Leading"
+                    Icon="{m3:Symbol Videocam}"
+                    Tag="{x:Static models:ChatResourceCategory.Video}" />
+                <m3:Tab
+                    Click="CategoryTab_Click"
+                    Content="文件"
+                    ContentLayout="Leading"
+                    Icon="{m3:Symbol Description}"
+                    Tag="{x:Static models:ChatResourceCategory.File}" />
+            </m3:TabRow>
+
+            <!--  连接按钮组: 单选由代码维护  -->
+            <StackPanel
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                Orientation="Horizontal"
+                Spacing="{m3:Token {x:Static m3:MaterialTokens+Comp+ConnectedButtonGroup.Spacing}}">
+                <ToggleButton
+                    x:Name="DateAllButton"
+                    Classes="resource-date"
+                    Click="DateAll_Click"
+                    Content="不限日期"
+                    Theme="{StaticResource MaterialConnectedLeadingToggleButtonTheme}" />
+                <ToggleButton
+                    x:Name="DateTodayButton"
+                    Classes="resource-date"
+                    Click="DateToday_Click"
+                    Content="今天"
+                    Theme="{StaticResource MaterialConnectedMiddleToggleButtonTheme}" />
+                <ToggleButton
+                    x:Name="DateYesterdayButton"
+                    Classes="resource-date"
+                    Click="DateYesterday_Click"
+                    Content="昨天"
+                    Theme="{StaticResource MaterialConnectedMiddleToggleButtonTheme}" />
+                <ToggleButton
+                    x:Name="DateCustomButton"
+                    Classes="resource-date"
+                    Click="DateCustom_Click"
+                    Theme="{StaticResource MaterialConnectedTrailingToggleButtonTheme}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <m3:MaterialSymbol
+                            Width="18"
+                            Height="18"
+                            Symbol="DateRange" />
+                        <TextBlock Text="{Binding CustomDateText}" />
+                    </StackPanel>
+                </ToggleButton>
+            </StackPanel>
+        </Grid>
+
+        <!--  资源列表; 查看图片时整块换成查看器  -->
+        <Border
+            Grid.Row="2"
+            Margin="8,0,8,0"
+            Classes="resource-gallery">
+            <Panel>
+                <ScrollViewer
+                    x:Name="GalleryScroll"
+                    HorizontalScrollBarVisibility="Disabled"
+                    VerticalScrollBarVisibility="Auto">
+                    <ItemsControl
+                        x:Name="RowsControl"
+                        Margin="14,4,14,16"
+                        ItemsSource="{Binding Rows}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <VirtualizingStackPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.DataTemplates>
+                            <DataTemplate DataType="models:ChatResourceDayRow">
+                                <TextBlock Classes="resource-day" Text="{Binding Text}" />
+                            </DataTemplate>
+                            <DataTemplate DataType="models:ChatResourceGridRow">
+                                <ItemsControl ItemTemplate="{StaticResource ResourceCellTemplate}" ItemsSource="{Binding Items}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid
+                                                x:DataType="models:ChatResourceGridRow"
+                                                Columns="{Binding Columns}"
+                                                Rows="1" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </DataTemplate>
+                            <DataTemplate DataType="models:ChatResourceFileRow">
+                                <m3:ListItem
+                                    Classes="resource-file"
+                                    Click="FileRow_Click"
+                                    ContextRequested="FileRow_ContextRequested"
+                                    ToolTip.Tip="{Binding Item.ToolTipText}">
+                                    <m3:ListItem.LeadingContent>
+                                        <Border Classes="resource-file-icon" Classes.missing="{Binding !Item.IsAvailable}">
+                                            <m3:MaterialSymbol Symbol="{Binding Item.FileSymbol}" />
+                                        </Border>
+                                    </m3:ListItem.LeadingContent>
+                                    <m3:ListItem.Content>
+                                        <controls:UserTextBlock
+                                            Text="{Binding Item.Name}"
+                                            TextTrimming="CharacterEllipsis"
+                                            m3:MaterialText.Style="{m3:Typography BodyLarge}" />
+                                    </m3:ListItem.Content>
+                                    <m3:ListItem.SupportingContent>
+                                        <controls:UserTextBlock
+                                            Text="{Binding Item.FileSupportingText}"
+                                            TextTrimming="CharacterEllipsis"
+                                            m3:MaterialText.Style="{m3:Typography BodyMedium}" />
+                                    </m3:ListItem.SupportingContent>
+                                    <m3:ListItem.TrailingContent>
+                                        <m3:IconButton
+                                            Click="FileLocate_Click"
+                                            Symbol="Forum"
+                                            ToolTip.Tip="定位到聊天消息" />
+                                    </m3:ListItem.TrailingContent>
+                                </m3:ListItem>
+                            </DataTemplate>
+                        </ItemsControl.DataTemplates>
+                    </ItemsControl>
+                </ScrollViewer>
+
+                <!--  空列表  -->
+                <StackPanel Classes="resource-state" IsVisible="{Binding IsEmpty}">
+                    <m3:MaterialSymbol Symbol="{Binding EmptySymbol}" />
+                    <TextBlock Text="{Binding EmptyText}" />
+                    <Button
+                        HorizontalAlignment="Center"
+                        Click="ClearDate_Click"
+                        Content="不限日期"
+                        IsVisible="{Binding HasDateFilter}"
+                        Theme="{StaticResource MaterialTonalButtonTheme}" />
+                </StackPanel>
+
+                <!--  读取失败  -->
+                <StackPanel Classes="resource-state" IsVisible="{Binding HasError}">
+                    <m3:MaterialSymbol Symbol="Error" />
+                    <TextBlock Text="{Binding ErrorText, StringFormat='资源读取失败: {0}'}" />
+                    <Button
+                        HorizontalAlignment="Center"
+                        Click="Retry_Click"
+                        Content="重试"
+                        Theme="{StaticResource MaterialTonalButtonTheme}" />
+                </StackPanel>
+
+                <!--  图片和表情的查看器: 和列表同一块浅色底板, 顶栏在图片上方, 左右切换在顶栏右侧  -->
+                <Grid
+                    x:Name="DetailView"
+                    Background="{StaticResource M3.Surface}"
+                    IsVisible="False"
+                    RowDefinitions="Auto,*">
+                    <Grid
+                        Margin="8,8,8,0"
+                        ColumnDefinitions="Auto,*,Auto,Auto"
+                        ColumnSpacing="4">
+                        <m3:IconButton
+                            VerticalAlignment="Center"
+                            Click="DetailBack_Click"
+                            Symbol="ArrowBack"
+                            ToolTip.Tip="返回列表 (Esc)" />
+                        <StackPanel
+                            Grid.Column="1"
+                            Margin="8,0,16,0"
+                            VerticalAlignment="Center">
+                            <controls:UserTextBlock
+                                x:Name="DetailTitle"
+                                Foreground="{StaticResource M3.OnSurface}"
+                                TextTrimming="CharacterEllipsis"
+                                m3:MaterialText.Style="{m3:Typography TitleSmall}" />
+                            <TextBlock x:Name="DetailSubtitle" Classes="sub" />
+                        </StackPanel>
+                        <StackPanel
+                            Grid.Column="2"
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal"
+                            Spacing="4">
+                            <m3:IconButton
+                                Click="DetailFit_Click"
+                                Symbol="FitScreen"
+                                ToolTip.Tip="适应窗口" />
+                            <m3:IconButton
+                                Click="DetailCopy_Click"
+                                Symbol="ContentCopy"
+                                ToolTip.Tip="复制图片" />
+                            <m3:IconButton
+                                Click="DetailShowInFolder_Click"
+                                Symbol="FolderOpen"
+                                ToolTip.Tip="在文件夹中显示" />
+                            <m3:IconButton
+                                Click="DetailLocate_Click"
+                                Symbol="Forum"
+                                ToolTip.Tip="定位到聊天消息" />
+                        </StackPanel>
+                        <StackPanel
+                            Grid.Column="3"
+                            Margin="12,0,0,0"
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal"
+                            Spacing="4">
+                            <m3:IconButton
+                                x:Name="DetailPrevButton"
+                                Click="DetailPrev_Click"
+                                Symbol="ChevronLeft"
+                                ToolTip.Tip="上一张 (←)" />
+                            <m3:IconButton
+                                x:Name="DetailNextButton"
+                                Click="DetailNext_Click"
+                                Symbol="ChevronRight"
+                                ToolTip.Tip="下一张 (→)" />
+                        </StackPanel>
+                    </Grid>
+                    <controls:ZoomableLocalImageViewer
+                        x:Name="DetailViewer"
+                        Grid.Row="1"
+                        Margin="16,8,16,16" />
+                </Grid>
+            </Panel>
+        </Border>
+
+        <!--  底部: 数量和扫描进度  -->
+        <StackPanel
+            Grid.Row="3"
+            Margin="24,0,24,0"
+            Classes="resource-footer">
+            <TextBlock Text="{Binding FooterText}" />
+            <TextBlock IsVisible="{Binding HasHiddenInvalid}" Text="{Binding HiddenInvalidText}" />
+            <StackPanel
+                IsVisible="{Binding IsLoading}"
+                Orientation="Horizontal"
+                Spacing="8">
+                <controls:SmoothLoadingIndicator Width="16" Height="16" />
+                <TextBlock Text="{Binding StatusText}" />
+            </StackPanel>
+        </StackPanel>
+
+        <!--  自定义日期范围  -->
+        <m3:DatePickerDialog
+            x:Name="DateRangeDialog"
+            Grid.RowSpan="4"
+            DismissRequested="DateRangeDialog_DismissRequested">
+            <m3:DateRangePicker
+                x:Name="DateRangePicker"
+                Height="440"
+                Background="{Binding #DateRangeDialog.Background}" />
+            <m3:DatePickerDialog.ConfirmButton>
+                <Button
+                    Click="DateRangeConfirm_Click"
+                    Content="确定"
+                    Theme="{StaticResource MaterialTextButtonTheme}" />
+            </m3:DatePickerDialog.ConfirmButton>
+            <m3:DatePickerDialog.DismissButton>
+                <Button
+                    Click="DateRangeCancel_Click"
+                    Content="取消"
+                    Theme="{StaticResource MaterialTextButtonTheme}" />
+            </m3:DatePickerDialog.DismissButton>
+        </m3:DatePickerDialog>
+    </Grid>
+</UserControl>

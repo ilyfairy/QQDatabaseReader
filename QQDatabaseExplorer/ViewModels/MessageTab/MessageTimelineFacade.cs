@@ -89,6 +89,19 @@ internal sealed class MessageTimelineFacade
             .ToList();
     }
 
+    public MessageScanPage ScanOlderMessages(
+        AvaQQGroup conversation,
+        MessageRecord? anchor,
+        MessageFilterCriteria filter,
+        Func<MessageRecord, bool> match,
+        int pageSize,
+        int targetCount,
+        int maxPages,
+        Func<bool> shouldContinue)
+    {
+        return _query.ScanOlderMessages(conversation, anchor, filter, match, pageSize, targetCount, maxPages, shouldContinue);
+    }
+
     public List<MessageRecord> LoadEarliestMessagesForExport(AvaQQGroup conversation, int pageSize)
     {
         return _query.LoadEarliestMessagesForExport(conversation, pageSize);

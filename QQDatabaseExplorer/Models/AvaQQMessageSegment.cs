@@ -21,6 +21,8 @@ public partial class AvaQQMessageSegment : ObservableObject
     public int? ImageMaxHeight { get; init; }
     public string? ImageDisplayText { get; set; }
     public bool IsImageAvailable { get; set; }
+    /// <summary>图片是表情包 (收藏表情, 商城表情等), 聊天资源里归到 "表情" 而不是 "图片"</summary>
+    public bool IsSticker { get; set; }
     public string? VoiceLocalPath { get; set; }
     public string? VoiceFileName { get; init; }
     public int? VoiceDurationMilliseconds { get; set; }

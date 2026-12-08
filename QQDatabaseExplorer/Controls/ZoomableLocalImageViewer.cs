@@ -36,6 +36,7 @@ public sealed class ZoomableLocalImageViewer : ContentControl
     private double _scale = 1;
     private bool _isAttached;
     private bool _isPanning;
+    private IPointer? _panningPointer;
     private bool _needsFit = true;
 
     public ZoomableLocalImageViewer()
@@ -71,6 +72,8 @@ public sealed class ZoomableLocalImageViewer : ContentControl
 
         if (change.Property == SourcePathProperty)
             RenderSource();
+        else if (change.Property == IsVisibleProperty && !IsVisible)
+            CancelPanning();
     }
 
     protected override Size ArrangeOverride(Size finalSize)
@@ -128,6 +131,7 @@ public sealed class ZoomableLocalImageViewer : ContentControl
 
         Focus();
         _isPanning = true;
+        _panningPointer = e.Pointer;
         _lastPointerPosition = e.GetPosition(this);
         e.Pointer.Capture(this);
         Cursor = new Cursor(StandardCursorType.SizeAll);
@@ -140,6 +144,14 @@ public sealed class ZoomableLocalImageViewer : ContentControl
 
         if (!_isPanning || _lastPointerPosition is not { } lastPosition || !Equals(e.Pointer.Captured, this))
             return;
+
+        // 松开左键的事件没送到这里 (例如松开时查看器正好被关掉), 移动时发现左键已经松开就结束平移,
+        // 不然隐藏的查看器一直占着鼠标捕获, 窗口里别的东西都点不了
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            StopPanning(e.Pointer);
+            return;
+        }
 
         var currentPosition = e.GetPosition(this);
         _imageTopLeft += currentPosition - lastPosition;
@@ -159,6 +171,9 @@ public sealed class ZoomableLocalImageViewer : ContentControl
         base.OnPointerCaptureLost(e);
         StopPanning(null);
     }
+
+    /// <summary>结束正在进行的平移并释放鼠标捕获; 查看器关闭或隐藏时调用</summary>
+    public void CancelPanning() => StopPanning(_panningPointer);
 
     public void ResetView()
     {
@@ -227,6 +242,7 @@ public sealed class ZoomableLocalImageViewer : ContentControl
 
     private void ClearSource()
     {
+        CancelPanning();
         _canvas.Children.Clear();
         _imageControl = null;
         _bitmap?.Dispose();
@@ -288,7 +304,9 @@ public sealed class ZoomableLocalImageViewer : ContentControl
 
         _isPanning = false;
         _lastPointerPosition = null;
-        pointer?.Capture(null);
+        _panningPointer = null;
+        if (pointer is not null && Equals(pointer.Captured, this))
+            pointer.Capture(null);
         Cursor = null;
     }
 

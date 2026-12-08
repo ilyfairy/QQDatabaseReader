@@ -5,6 +5,11 @@ using QQDatabaseExplorer.Models;
 
 namespace QQDatabaseExplorer.ViewModels.MessageTab;
 
+/// <param name="Messages">符合条件的消息, 新的在前</param>
+/// <param name="Anchor">已读到的最早一条消息, 下次从它之前接着读</param>
+/// <param name="IsExhausted">已经读到会话最早的消息</param>
+internal sealed record MessageScanPage(IReadOnlyList<MessageRecord> Messages, MessageRecord? Anchor, bool IsExhausted);
+
 internal sealed class MessageTimelineQuery
 {
     private readonly IReadOnlyList<IMessageTimelineProvider> _providers;
@@ -125,6 +130,49 @@ internal sealed class MessageTimelineQuery
             messageId,
             pageSize,
             MessageFilterCriteria.Empty);
+    }
+
+    /// <summary>
+    /// 从 anchor (为 null 时从最新一条) 往更早的方向逐页读消息, 留下符合 match 的. 找到 targetCount 条,
+    /// 读满 maxPages 页或读到最早一条时停下; 下次从返回的 Anchor 接着读. 聊天资源用它扫描整个会话,
+    /// 每次只读有限的页数, 不长时间占着数据库
+    /// </summary>
+    public MessageScanPage ScanOlderMessages(
+        AvaQQGroup conversation,
+        MessageRecord? anchor,
+        MessageFilterCriteria filter,
+        Func<MessageRecord, bool> match,
+        int pageSize,
+        int targetCount,
+        int maxPages,
+        Func<bool> shouldContinue)
+    {
+        var provider = GetProvider(conversation);
+        var result = new List<MessageRecord>();
+        var previousAnchorKey = anchor is null ? string.Empty : CreateAnchorKey(anchor);
+        for (var page = 0; page < maxPages && result.Count < targetCount && shouldContinue(); page++)
+        {
+            var rawPage = anchor is null
+                ? provider.LoadLatestMessages(conversation, pageSize, filter)
+                : provider.LoadOlderMessages(conversation, anchor.MessageSeq, anchor.MessageId, pageSize, filter);
+            foreach (var message in rawPage)
+            {
+                if (match(message))
+                    result.Add(message);
+            }
+
+            if (rawPage.Count == 0)
+                return new MessageScanPage(OrderDescending(result).ToList(), anchor, true);
+
+            anchor = SelectOldest(rawPage);
+            var anchorKey = CreateAnchorKey(anchor);
+            if (rawPage.Count < pageSize || string.Equals(anchorKey, previousAnchorKey, StringComparison.Ordinal))
+                return new MessageScanPage(OrderDescending(result).ToList(), anchor, true);
+
+            previousAnchorKey = anchorKey;
+        }
+
+        return new MessageScanPage(OrderDescending(result).ToList(), anchor, false);
     }
 
     private IMessageTimelineProvider GetProvider(AvaQQGroup conversation)
