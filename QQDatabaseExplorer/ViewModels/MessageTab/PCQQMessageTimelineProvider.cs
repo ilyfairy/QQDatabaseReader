@@ -9,10 +9,12 @@ namespace QQDatabaseExplorer.ViewModels.MessageTab;
 internal sealed class PCQQMessageTimelineProvider : IMessageTimelineProvider
 {
     private readonly Func<PCQQMessageReader?> _getMessageDatabase;
+    private readonly Func<uint> _getSelfUin;
 
-    public PCQQMessageTimelineProvider(Func<PCQQMessageReader?> getMessageDatabase)
+    public PCQQMessageTimelineProvider(Func<PCQQMessageReader?> getMessageDatabase, Func<uint> getSelfUin)
     {
         _getMessageDatabase = getMessageDatabase;
+        _getSelfUin = getSelfUin;
     }
 
     public bool CanLoad(AvaQQGroup conversation)
@@ -35,7 +37,7 @@ internal sealed class PCQQMessageTimelineProvider : IMessageTimelineProvider
         var message = database.LoadMessage(conversation.PCQQTableName, messageSeq, messageId);
         return message is null
             ? null
-            : MessageRecordFactory.FromPCQQ(message, conversation);
+            : MessageRecordFactory.FromPCQQ(message, conversation, _getSelfUin());
     }
 
     public List<MessageRecord> LoadLatestMessages(
@@ -51,7 +53,7 @@ internal sealed class PCQQMessageTimelineProvider : IMessageTimelineProvider
 
         return database
             .LoadLatestMessages(conversation.PCQQTableName, pageSize, filter.ToQueryFilter())
-            .Select(message => MessageRecordFactory.FromPCQQ(message, conversation))
+            .Select(message => MessageRecordFactory.FromPCQQ(message, conversation, _getSelfUin()))
             .ToList();
     }
 
@@ -68,7 +70,7 @@ internal sealed class PCQQMessageTimelineProvider : IMessageTimelineProvider
 
         return database
             .LoadEarliestMessages(conversation.PCQQTableName, pageSize, filter.ToQueryFilter())
-            .Select(message => MessageRecordFactory.FromPCQQ(message, conversation))
+            .Select(message => MessageRecordFactory.FromPCQQ(message, conversation, _getSelfUin()))
             .ToList();
     }
 
@@ -87,7 +89,7 @@ internal sealed class PCQQMessageTimelineProvider : IMessageTimelineProvider
 
         return database
             .LoadOlderMessages(conversation.PCQQTableName, messageSeq, messageId, pageSize, filter.ToQueryFilter())
-            .Select(message => MessageRecordFactory.FromPCQQ(message, conversation))
+            .Select(message => MessageRecordFactory.FromPCQQ(message, conversation, _getSelfUin()))
             .ToList();
     }
 
@@ -106,7 +108,7 @@ internal sealed class PCQQMessageTimelineProvider : IMessageTimelineProvider
 
         return database
             .LoadNewerMessages(conversation.PCQQTableName, messageSeq, messageId, pageSize, filter.ToQueryFilter())
-            .Select(message => MessageRecordFactory.FromPCQQ(message, conversation))
+            .Select(message => MessageRecordFactory.FromPCQQ(message, conversation, _getSelfUin()))
             .ToList();
     }
 

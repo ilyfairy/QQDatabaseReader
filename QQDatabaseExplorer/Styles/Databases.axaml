@@ -1,0 +1,130 @@
+<Styles
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia">
+    <!--  数据源页和数据库对话框 (打开 / 编辑, 导出无加密数据库)  -->
+
+    <!--  ===== 数据源页 =====  -->
+    <Style Selector="ItemsControl.sources-page">
+        <Setter Property="Margin" Value="32,0,24,40" />
+    </Style>
+
+    <!--
+        每组是一张分段卡片 (m3:SegmentedListItem, 首尾行大圆角由 GroupIndex / GroupCount 决定).
+        行底色用 SurfaceContainerLow: 浅色和深色模式下都和内容面板 (Surface) 拉开一级, 不用按主题切换
+    -->
+    <Style Selector="StackPanel.source-group">
+        <Setter Property="Spacing" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+ListItem.SegmentedGap}}" />
+    </Style>
+    <Style Selector="m3|SegmentedListItem.source-row">
+        <Setter Property="ContainerColor" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerLow}}" />
+    </Style>
+    <!--  文件行末尾的 "更多" 只是提示整行可以打开菜单, 不单独接收点击  -->
+    <Style Selector="m3|MaterialSymbol.file-more">
+        <Setter Property="Width" Value="24" />
+        <Setter Property="Height" Value="24" />
+        <Setter Property="Margin" Value="8,0" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+    </Style>
+
+    <Style Selector="Border.platform-tile">
+        <Setter Property="Width" Value="48" />
+        <Setter Property="Height" Value="48" />
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Large}" />
+        <Setter Property="Background" Value="{StaticResource M3.PrimaryContainer}" />
+        <Setter Property="TextElement.Foreground" Value="{StaticResource M3.OnPrimaryContainer}" />
+    </Style>
+    <Style Selector="Border.platform-tile > m3|MaterialSymbol">
+        <Setter Property="Width" Value="26" />
+        <Setter Property="Height" Value="26" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!--  文件图标和标题行的平台图块同宽 (48), 两种行的文字左边缘对齐  -->
+    <Style Selector="m3|MaterialSymbol.file-icon">
+        <Setter Property="Width" Value="22" />
+        <Setter Property="Height" Value="22" />
+        <Setter Property="Margin" Value="13,0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+    </Style>
+    <Style Selector="TextBlock.file-name">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography TitleSmall}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurface}" />
+    </Style>
+    <Style Selector="TextBlock.file-role">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography LabelMedium}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.file-role.damaged">
+        <Setter Property="Foreground" Value="{StaticResource M3.Error}" />
+    </Style>
+    <Style Selector="TextBlock.file-path">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography BodySmall}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+
+    <!--  标题旁的小状态标签  -->
+    <Style Selector="Border.status-chip">
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Small}" />
+        <Setter Property="Padding" Value="8,3,10,3" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Background" Value="{StaticResource M3.SecondaryContainer}" />
+        <Setter Property="TextElement.Foreground" Value="{StaticResource M3.OnSecondaryContainer}" />
+    </Style>
+    <Style Selector="Border.status-chip.error">
+        <Setter Property="Background" Value="{StaticResource M3.ErrorContainer}" />
+        <Setter Property="TextElement.Foreground" Value="{StaticResource M3.OnErrorContainer}" />
+    </Style>
+    <Style Selector="Border.status-chip m3|MaterialSymbol">
+        <Setter Property="Width" Value="16" />
+        <Setter Property="Height" Value="16" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.status-chip TextBlock">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography LabelMedium}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!--  ===== 数据库对话框 =====  -->
+    <Style Selector="TextBlock.form-section">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography TitleSmallEmphasized}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.Primary}" />
+    </Style>
+    <Style Selector="StackPanel.form-group">
+        <Setter Property="Spacing" Value="12" />
+    </Style>
+
+    <!--
+        对话框里的输入框和下拉框. 输入框同时带 Common.axaml 的 field 类 (底色和圆角), 这里只管布局;
+        下拉框没有 field 类, 在这里补上同样的底色和圆角.
+        不设 BorderBrush, Foreground, LabelPosition: 描边, 标签和禁用/错误颜色都随状态由库做动画
+    -->
+    <Style Selector="TextBox.db-field, ComboBox.db-field">
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+    <Style Selector="ComboBox.db-field">
+        <Setter Property="Background" Value="{StaticResource M3.SurfaceContainerHighest}" />
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Large}" />
+    </Style>
+    <Style Selector="TextBox.db-field.key">
+        <Setter Property="FontFamily" Value="{DynamicResource MonospaceFontFamily}" />
+    </Style>
+
+    <!--  要导出的数据库, 对话框上的一块色调底  -->
+    <Style Selector="Border.export-source">
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Large}" />
+        <Setter Property="Background" Value="{StaticResource M3.SurfaceContainerHighest}" />
+    </Style>
+
+    <Style Selector="m3|MaterialSymbol.platform-icon">
+        <Setter Property="Width" Value="20" />
+        <Setter Property="Height" Value="20" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+    </Style>
+</Styles>

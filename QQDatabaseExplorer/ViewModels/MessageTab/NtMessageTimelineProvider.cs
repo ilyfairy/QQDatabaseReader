@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using QQDatabaseExplorer.Models;
+using QQDatabaseExplorer.Services;
 using QQDatabaseReader;
 using QQDatabaseReader.Database;
 
@@ -11,13 +12,16 @@ internal sealed class NtMessageTimelineProvider : IMessageTimelineProvider
 {
     private readonly Func<QQMessageReader?> _getMessageDatabase;
     private readonly Func<QQAndroidMessageReader?> _getAndroidMessageDatabase;
+    private readonly Func<QQNtSelfIdentity> _getSelf;
 
     public NtMessageTimelineProvider(
         Func<QQMessageReader?> getMessageDatabase,
-        Func<QQAndroidMessageReader?> getAndroidMessageDatabase)
+        Func<QQAndroidMessageReader?> getAndroidMessageDatabase,
+        Func<QQNtSelfIdentity> getSelf)
     {
         _getMessageDatabase = getMessageDatabase;
         _getAndroidMessageDatabase = getAndroidMessageDatabase;
+        _getSelf = getSelf;
     }
 
     public bool CanLoad(AvaQQGroup conversation)
@@ -33,12 +37,12 @@ internal sealed class NtMessageTimelineProvider : IMessageTimelineProvider
     {
         if (CreateGroupQuery(conversation, filter) is { } groupQuery)
         {
-            return NtMessageTimelinePageQuery.LoadLatestMessages(groupQuery, pageSize);
+            return NtMessageTimelinePageQuery.LoadLatestMessages(groupQuery, pageSize, _getSelf());
         }
 
         if (CreatePrivateQuery(conversation, filter) is { } privateQuery)
         {
-            return NtMessageTimelinePageQuery.LoadLatestMessages(privateQuery, pageSize);
+            return NtMessageTimelinePageQuery.LoadLatestMessages(privateQuery, pageSize, _getSelf());
         }
 
         return [];
@@ -51,12 +55,12 @@ internal sealed class NtMessageTimelineProvider : IMessageTimelineProvider
     {
         if (CreateGroupQuery(conversation, filter) is { } groupQuery)
         {
-            return NtMessageTimelinePageQuery.LoadEarliestMessages(groupQuery, pageSize);
+            return NtMessageTimelinePageQuery.LoadEarliestMessages(groupQuery, pageSize, _getSelf());
         }
 
         if (CreatePrivateQuery(conversation, filter) is { } privateQuery)
         {
-            return NtMessageTimelinePageQuery.LoadEarliestMessages(privateQuery, pageSize);
+            return NtMessageTimelinePageQuery.LoadEarliestMessages(privateQuery, pageSize, _getSelf());
         }
 
         return [];
@@ -71,12 +75,12 @@ internal sealed class NtMessageTimelineProvider : IMessageTimelineProvider
     {
         if (CreateGroupQuery(conversation, filter) is { } groupQuery)
         {
-            return NtMessageTimelinePageQuery.LoadOlderMessages(groupQuery, messageSeq, messageId, pageSize);
+            return NtMessageTimelinePageQuery.LoadOlderMessages(groupQuery, messageSeq, messageId, pageSize, _getSelf());
         }
 
         if (CreatePrivateQuery(conversation, filter) is { } privateQuery)
         {
-            return NtMessageTimelinePageQuery.LoadOlderMessages(privateQuery, messageSeq, messageId, pageSize);
+            return NtMessageTimelinePageQuery.LoadOlderMessages(privateQuery, messageSeq, messageId, pageSize, _getSelf());
         }
 
         return [];
@@ -91,12 +95,12 @@ internal sealed class NtMessageTimelineProvider : IMessageTimelineProvider
     {
         if (CreateGroupQuery(conversation, filter) is { } groupQuery)
         {
-            return NtMessageTimelinePageQuery.LoadNewerMessages(groupQuery, messageSeq, messageId, pageSize);
+            return NtMessageTimelinePageQuery.LoadNewerMessages(groupQuery, messageSeq, messageId, pageSize, _getSelf());
         }
 
         if (CreatePrivateQuery(conversation, filter) is { } privateQuery)
         {
-            return NtMessageTimelinePageQuery.LoadNewerMessages(privateQuery, messageSeq, messageId, pageSize);
+            return NtMessageTimelinePageQuery.LoadNewerMessages(privateQuery, messageSeq, messageId, pageSize, _getSelf());
         }
 
         return [];
@@ -111,12 +115,12 @@ internal sealed class NtMessageTimelineProvider : IMessageTimelineProvider
     {
         if (CreateGroupQuery(conversation, filter) is { } groupQuery)
         {
-            return NtMessageTimelinePageQuery.LoadNewerOrEqualMessages(groupQuery, messageSeq, messageId, pageSize);
+            return NtMessageTimelinePageQuery.LoadNewerOrEqualMessages(groupQuery, messageSeq, messageId, pageSize, _getSelf());
         }
 
         if (CreatePrivateQuery(conversation, filter) is { } privateQuery)
         {
-            return NtMessageTimelinePageQuery.LoadNewerOrEqualMessages(privateQuery, messageSeq, messageId, pageSize);
+            return NtMessageTimelinePageQuery.LoadNewerOrEqualMessages(privateQuery, messageSeq, messageId, pageSize, _getSelf());
         }
 
         return [];
@@ -130,12 +134,12 @@ internal sealed class NtMessageTimelineProvider : IMessageTimelineProvider
     {
         if (CreateGroupQuery(conversation, filter) is { } groupQuery)
         {
-            return NtMessageTimelinePageQuery.LoadMessage(groupQuery, messageId);
+            return NtMessageTimelinePageQuery.LoadMessage(groupQuery, messageId, _getSelf());
         }
 
         if (CreatePrivateQuery(conversation, filter) is { } privateQuery)
         {
-            return NtMessageTimelinePageQuery.LoadMessage(privateQuery, messageId);
+            return NtMessageTimelinePageQuery.LoadMessage(privateQuery, messageId, _getSelf());
         }
 
         return null;

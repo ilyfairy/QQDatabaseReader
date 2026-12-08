@@ -1,159 +1,131 @@
-<u:UrsaWindow xmlns="https://github.com/avaloniaui"
-              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-              xmlns:models="using:QQDatabaseExplorer.Models"
-              xmlns:controls="using:QQDatabaseExplorer.Controls"
-              xmlns:u="https://irihi.tech/ursa"
-              x:Class="QQDatabaseExplorer.Views.ForwardedMessageDialog"
-              Title="群聊的转发记录"
-              Width="640"
-              Height="680"
-              MinWidth="420"
-              MinHeight="460"
-              Padding="0,32,0,0"
-              WindowStartupLocation="CenterOwner"
-              Background="#FFF4F4F4"
-              FontFamily="{DynamicResource DefaultFontFamily}">
+<UserControl
+    x:Class="QQDatabaseExplorer.Views.ForwardedMessageDialog"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:QQDatabaseExplorer.Controls"
+    xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+    xmlns:models="using:QQDatabaseExplorer.Models">
+    <!--  窗口内对话框中的合并转发聊天记录; 其中嵌套的合并转发在上层打开, 返回键回到上一层  -->
 
-    <u:UrsaWindow.LeftContent>
-        <Border
-            Width="96"
-            Height="32"
-            IsHitTestVisible="False"
-            Opacity="0" />
-    </u:UrsaWindow.LeftContent>
-
-    <u:UrsaWindow.TitleBarContent>
-        <Grid Height="32" IsHitTestVisible="False">
-            <TextBlock
-                Name="DialogTitleTextBlock"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Center"
-                FontSize="13"
-                FontWeight="SemiBold"
-                Foreground="#222"
-                Text="群聊的转发记录"
-                TextAlignment="Center"
-                TextTrimming="CharacterEllipsis" />
+    <Grid RowDefinitions="Auto,*">
+        <Grid
+            Margin="12,12,12,8"
+            ColumnDefinitions="Auto,*,Auto">
+            <m3:IconButton
+                x:Name="BackButton"
+                Click="Back_Click"
+                IsVisible="False"
+                Symbol="ArrowBack"
+                ToolTip.Tip="返回上一层" />
+            <StackPanel
+                x:Name="TitlePanel"
+                Grid.Column="1"
+                Margin="12,0"
+                VerticalAlignment="Center">
+                <TextBlock
+                    x:Name="TitleText"
+                    Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}"
+                    TextTrimming="CharacterEllipsis"
+                    m3:MaterialText.Style="{m3:Typography TitleLarge}" />
+                <TextBlock x:Name="SubtitleText" Classes="sub" />
+            </StackPanel>
+            <m3:IconButton
+                Grid.Column="2"
+                Click="Close_Click"
+                Symbol="Close"
+                ToolTip.Tip="关闭 (Esc)" />
         </Grid>
-    </u:UrsaWindow.TitleBarContent>
 
-    <Grid>
-        <ScrollViewer
-            HorizontalScrollBarVisibility="Disabled"
-            VerticalScrollBarVisibility="Auto">
-            <ItemsControl
-                Name="MessageItemsControl"
-                Margin="18,10,18,18"
-                Background="Transparent">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <StackPanel Orientation="Vertical" />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-
-                <ItemsControl.DataTemplates>
-                    <DataTemplate DataType="models:AvaQQMessage">
-                        <Grid
-                            Margin="0,6,0,8"
-                            MinHeight="42"
-                            ColumnDefinitions="40 *"
-                            Background="Transparent"
-                            ContextRequested="MessageBubble_ContextRequested"
-                            HorizontalAlignment="Stretch">
-                            <Grid
-                                Width="36"
-                                Height="36"
-                                VerticalAlignment="Top">
-                                <Border
-                                    Background="#FFE8EAF0"
-                                    CornerRadius="18" />
-
-                                <controls:AvatarImage
-                                    SourceUrl="{Binding AvatarUrl}"
-                                    Stretch="UniformToFill" />
-                            </Grid>
-
-                            <StackPanel
-                                Grid.Column="1"
-                                Margin="8,0,0,0"
-                                MaxWidth="540"
-                                HorizontalAlignment="Left"
-                                Spacing="4">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <TextBlock
-                                        FontSize="12"
-                                        Foreground="#666"
-                                        Text="{Binding Name}" />
-
-                                    <TextBlock
-                                        FontSize="12"
-                                        Foreground="#888"
-                                        Text="{Binding HoverTimeText}" />
-                                </StackPanel>
-
-                                <Border
-                                    HorizontalAlignment="Left"
-                                    BorderBrush="#1A000000"
-                                    BorderThickness="1"
-                                    CornerRadius="8"
-                                    Background="#FFFFFFFF"
-                                    ContextRequested="MessageBubble_ContextRequested">
-                                    <StackPanel>
-                                        <Border
-                                            MaxWidth="496"
-                                            Margin="10,8,10,0"
-                                            Padding="8,6"
-                                            HorizontalAlignment="Stretch"
-                                            Background="#08000000"
-                                            CornerRadius="4"
-                                            IsVisible="{Binding HasReply}">
-                                            <StackPanel MaxWidth="480" HorizontalAlignment="Stretch" Spacing="2">
-                                                <TextBlock
-                                                    FontSize="12"
-                                                    Foreground="#80505050"
-                                                    HorizontalAlignment="Stretch"
-                                                    Text="{Binding Reply.SenderName}"
-                                                    TextAlignment="Left"
-                                                    TextTrimming="CharacterEllipsis" />
-                                                <TextBlock
-                                                    FontSize="12"
-                                                    Foreground="#80505050"
-                                                    HorizontalAlignment="Stretch"
-                                                    IsVisible="{Binding Reply.HasSourceDescription}"
-                                                    Text="{Binding Reply.SourceDescription}"
-                                                    TextAlignment="Left"
-                                                    TextTrimming="CharacterEllipsis" />
-                                                <TextBlock
-                                                    MaxHeight="70"
-                                                    Foreground="#222"
-                                                    HorizontalAlignment="Stretch"
-                                                    IsHitTestVisible="False"
-                                                    IsTabStop="False"
-                                                    Text="{Binding Reply.PreviewText}"
-                                                    TextAlignment="Left"
-                                                    TextTrimming="CharacterEllipsis"
-                                                    TextWrapping="Wrap" />
-                                            </StackPanel>
-                                        </Border>
-
-                                        <controls:MessageSelectableTextBlock
-                                            Padding="{Binding MessageContentPadding}"
-                                            HorizontalAlignment="Left"
-                                            ContextFlyout="{x:Null}"
-                                            CopyingToClipboard="MessageText_CopyingToClipboard"
-                                            ContextRequested="MessageText_ContextRequested"
-                                            IsTabStop="False"
-                                            TextAlignment="Left"
-                                            Tapped="MessageText_Tapped"
-                                            controls:MessageInlineRenderer.Segments="{Binding Segments}"
-                                            TextWrapping="Wrap" />
-                                    </StackPanel>
+        <Border
+            Grid.Row="1"
+            Margin="8,0,8,8"
+            Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Surface}}"
+            ClipToBounds="True"
+            CornerRadius="{StaticResource M3.Shape.LargeIncreased}">
+            <ScrollViewer
+                x:Name="MessageScrollViewer"
+                HorizontalScrollBarVisibility="Disabled"
+                VerticalScrollBarVisibility="Auto">
+                <ItemsControl x:Name="MessageItemsControl" Margin="16,4,16,20">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.DataTemplates>
+                        <DataTemplate DataType="models:AvaQQMessage">
+                            <StackPanel Margin="{Binding RowMargin}">
+                                <Border Classes="date-chip" IsVisible="{Binding ShowDateSeparator}">
+                                    <TextBlock Text="{Binding DateSeparatorText}" />
                                 </Border>
+                                <DockPanel LastChildFill="False">
+                                    <Panel Width="44" DockPanel.Dock="Left">
+                                        <Panel
+                                            Width="36"
+                                            Height="36"
+                                            HorizontalAlignment="Left"
+                                            VerticalAlignment="Top"
+                                            IsVisible="{Binding !IsContinuation}">
+                                            <Border Classes="avatar-placeholder" />
+                                            <controls:AvatarImage
+                                                SourcePath="{Binding AvatarLocalPath}"
+                                                SourceUrl="{Binding AvatarUrl}"
+                                                Stretch="UniformToFill" />
+                                        </Panel>
+                                    </Panel>
+                                    <StackPanel
+                                        MaxWidth="560"
+                                        DockPanel.Dock="Left"
+                                        Spacing="4">
+                                        <StackPanel
+                                            IsVisible="{Binding !IsContinuation}"
+                                            Orientation="Horizontal"
+                                            Spacing="8">
+                                            <controls:UserTextBlock Classes="sender-name" Text="{Binding Name}" />
+                                            <TextBlock
+                                                VerticalAlignment="Center"
+                                                Classes="label"
+                                                Text="{Binding ShortTimeText}"
+                                                ToolTip.Tip="{Binding HoverTimeText}" />
+                                        </StackPanel>
+                                        <Border
+                                            HorizontalAlignment="Left"
+                                            Classes="bubble"
+                                            Classes.card-only="{Binding IsBubbleless}"
+                                            ContextRequested="MessageBubble_ContextRequested"
+                                            CornerRadius="{Binding BubbleCornerRadius}">
+                                            <Grid RowDefinitions="Auto,Auto">
+                                                <Panel Classes="quote" IsVisible="{Binding HasReply}">
+                                                    <Border Classes="quote-background" />
+                                                    <Border Classes="quote-bar" />
+                                                    <StackPanel Margin="14,7,12,8" Spacing="1">
+                                                        <controls:UserTextBlock Classes="quote-name" Text="{Binding Reply.SenderName}" />
+                                                        <TextBlock
+                                                            Classes="quote-source"
+                                                            IsVisible="{Binding Reply.HasSourceDescription}"
+                                                            Text="{Binding Reply.SourceDescription}" />
+                                                        <controls:UserTextBlock Classes="quote-text" Text="{Binding Reply.PreviewText}" />
+                                                    </StackPanel>
+                                                </Panel>
+                                                <controls:MessageSelectableTextBlock
+                                                    Grid.Row="1"
+                                                    Padding="{Binding MessageContentPadding}"
+                                                    controls:MessageInlineRenderer.Segments="{Binding Segments}"
+                                                    Classes="message-text"
+                                                    ContextFlyout="{x:Null}"
+                                                    ContextRequested="MessageText_ContextRequested"
+                                                    CopyingToClipboard="MessageText_CopyingToClipboard"
+                                                    Tapped="MessageText_Tapped"
+                                                    TextWrapping="Wrap" />
+                                            </Grid>
+                                        </Border>
+                                    </StackPanel>
+                                </DockPanel>
                             </StackPanel>
-                        </Grid>
-                    </DataTemplate>
-                </ItemsControl.DataTemplates>
-            </ItemsControl>
-        </ScrollViewer>
+                        </DataTemplate>
+                    </ItemsControl.DataTemplates>
+                </ItemsControl>
+            </ScrollViewer>
+        </Border>
     </Grid>
-</u:UrsaWindow>
+</UserControl>

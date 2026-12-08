@@ -64,6 +64,7 @@ internal sealed class PCQQDisplayMessageFactory
             DisplayText = MessageTextSegmentBuilder.CreateDisplayText(segments),
             Segments = segments,
             Reply = reply,
+            IsOwnMessage = item.IsOwn,
             Name = senderName,
             MessageTime = item.MessageTime,
             SenderId = item.SenderId,

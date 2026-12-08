@@ -47,11 +47,23 @@ public static class ShellFileLocator
             if (OperatingSystem.IsWindows())
                 return WindowsShellFileLocator.ShowFileInFolder(filePath);
 
+            // macOS 的访达可以直接选中文件
+            if (OperatingSystem.IsMacOS())
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = "open",
+                    ArgumentList = { "-R", filePath },
+                    UseShellExecute = false,
+                });
+                return true;
+            }
+
             var directory = Path.GetDirectoryName(filePath);
             if (string.IsNullOrWhiteSpace(directory))
                 return false;
 
-            var opener = OperatingSystem.IsMacOS() ? "open" : "xdg-open";
+            var opener = "xdg-open";
             Process.Start(new ProcessStartInfo
             {
                 FileName = opener,

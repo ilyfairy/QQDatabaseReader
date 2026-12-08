@@ -75,7 +75,11 @@ public partial class QQDatabaseService
 
         _pcqqDatabase = prepared.PCQQMessageDatabase is null
             ? PCQQDatabaseRuntimeGroup.Empty
-            : PCQQDatabaseRuntimeGroup.Create(prepared.PCQQMessageDatabase, prepared.PCQQDataPath);
+            : PCQQDatabaseRuntimeGroup.Create(
+                prepared.PCQQMessageDatabase,
+                prepared.PCQQDataPath,
+                prepared.PCQQSelfUin,
+                prepared.Config?.PCQQ?.SelfUin);
         prepared.Detach();
         RebuildDatabaseGroups();
 

@@ -1,0 +1,121 @@
+<Styles
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia">
+    <!--  导出聊天记录对话框: 分区标题, 格式列表 (单选), 内容标签, 进度和结果  -->
+
+    <!--  分区标题  -->
+    <Style Selector="TextBlock.export-section">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography LabelLarge}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+        <Setter Property="Margin" Value="4,0,0,8" />
+    </Style>
+
+    <!--  顶部的聊天概要: 头像 (多选时叠放), 名称, 号码或名单  -->
+    <Style Selector="Border.export-avatar">
+        <Setter Property="Width" Value="40" />
+        <Setter Property="Height" Value="40" />
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Full}" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="BorderBrush" Value="{StaticResource M3.SurfaceContainerHigh}" />
+        <Setter Property="Background" Value="{StaticResource M3.SurfaceContainerHighest}" />
+        <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+    <Style Selector="TextBlock.export-title">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography TitleMedium}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurface}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="TextBlock.export-subtitle">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography BodyMedium}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+
+    <!--
+        静止和禁用时的底色换成 SurfaceBright (浅色近白, 深色比对话框亮一级); 库默认的 Surface 在深色对话框里像挖了个洞.
+        选中, 悬停, 按下的颜色仍由库按状态切换
+    -->
+    <Style Selector="m3|SegmentedListItem.export-format">
+        <Setter Property="ContainerColor" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceBright}}" />
+        <Setter Property="DisabledContainerColor" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceBright}}" />
+    </Style>
+    <!--  前置的图标块; 图标颜色跟随列表项的前置内容颜色 (含选中和禁用)  -->
+    <Style Selector="m3|SegmentedListItem.export-format Border.export-format-tile">
+        <Setter Property="Width" Value="40" />
+        <Setter Property="Height" Value="40" />
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Medium}" />
+        <Setter Property="Background" Value="{StaticResource M3.SurfaceContainerHighest}" />
+    </Style>
+    <!--  选中项的图标块用实心主色; 导出中 (禁用) 整块变淡, 仍能看出选的是哪个  -->
+    <Style Selector="m3|SegmentedListItem.export-format:selected Border.export-format-tile">
+        <Setter Property="Background" Value="{StaticResource M3.Primary}" />
+        <Setter Property="TextElement.Foreground" Value="{StaticResource M3.OnPrimary}" />
+    </Style>
+    <Style Selector="m3|SegmentedListItem.export-format:row-disabled Border.export-format-tile">
+        <Setter Property="Opacity" Value="0.38" />
+    </Style>
+    <Style Selector="m3|SegmentedListItem.export-format Border.export-format-tile > m3|MaterialSymbol">
+        <Setter Property="Width" Value="22" />
+        <Setter Property="Height" Value="22" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!--  导出内容标签: 颜色全用库的 (含选中和禁用), 选中时前面加对勾  -->
+    <Style Selector="m3|FilterChip.export-content:selected">
+        <Setter Property="LeadingIcon">
+            <Template>
+                <m3:MaterialSymbol Symbol="Check" />
+            </Template>
+        </Setter>
+    </Style>
+
+    <!--  进度和结果  -->
+    <Style Selector="Border.export-progress">
+        <Setter Property="Padding" Value="16,14" />
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Large}" />
+        <Setter Property="Background" Value="{StaticResource M3.SurfaceContainerLow}" />
+    </Style>
+    <Style Selector="TextBlock.export-progress-text">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography BodyMedium}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurface}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="TextBlock.export-progress-count">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography LabelMedium}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+    </Style>
+    <Style Selector="StackPanel.export-result">
+        <Setter Property="Orientation" Value="Horizontal" />
+        <Setter Property="Spacing" Value="8" />
+    </Style>
+    <Style Selector="StackPanel.export-result > m3|MaterialSymbol">
+        <Setter Property="Width" Value="20" />
+        <Setter Property="Height" Value="20" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="StackPanel.export-result > TextBlock">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography BodyMedium}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="StackPanel.export-result.success > TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource M3.Primary}" />
+    </Style>
+    <Style Selector="StackPanel.export-result.success > m3|MaterialSymbol">
+        <Setter Property="Foreground" Value="{StaticResource M3.Primary}" />
+    </Style>
+    <Style Selector="StackPanel.export-result.error > TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource M3.Error}" />
+    </Style>
+    <Style Selector="StackPanel.export-result.error > m3|MaterialSymbol">
+        <Setter Property="Foreground" Value="{StaticResource M3.Error}" />
+    </Style>
+    <Style Selector="StackPanel.export-result.neutral > TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+    </Style>
+    <Style Selector="StackPanel.export-result.neutral > m3|MaterialSymbol">
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+    </Style>
+</Styles>

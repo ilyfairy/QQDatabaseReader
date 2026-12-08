@@ -1,0 +1,190 @@
+<Styles
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:QQDatabaseExplorer.Controls"
+    xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia">
+    <!--  MessageInlineRenderer 在消息气泡里绘制的内容: 文字颜色, 媒体和卡片  -->
+    <!--  渲染器在代码里只设尺寸, 这里的颜色全用 token, 换主题和配色时实时重绘  -->
+
+    <!--  ===== 文字 =====  -->
+    <!--  链接和 @提及 用 primary 色, 警告和不支持的内容用 error 色.
+          背后的气泡色调太接近时, 控件会把它们沿 tone 轴挪开 (MessageContrast)  -->
+    <Style Selector="controls|MessageSelectableTextBlock">
+        <Setter Property="LinkForeground" Value="{StaticResource M3.Primary}" />
+        <Setter Property="WarningForeground" Value="{StaticResource M3.Error}" />
+        <!--
+            选区只画半透明底色, 不设 SelectionForegroundBrush: 设了选中文字要换颜色, 每拖一下都整段重新排版,
+            表情和图片的位置跟着重算, 拖动时会闪, 还会挤乱布局
+        -->
+        <Setter Property="SelectionBrush" Value="{StaticResource M3.PrimarySelection}" />
+    </Style>
+
+    <!--  ===== 语音 =====  -->
+    <!--  波形和时长用继承来的气泡文字颜色, 按钮的强调色在代码里和气泡拉开  -->
+    <Style Selector="controls|VoiceMessageInline">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography LabelMedium}" />
+        <Setter Property="AccentBrush" Value="{StaticResource M3.Primary}" />
+        <Setter Property="OnAccentBrush" Value="{StaticResource M3.OnPrimary}" />
+        <Setter Property="MissingBrush" Value="{StaticResource M3.Error}" />
+        <Setter Property="MissingContainerBrush" Value="{StaticResource M3.ErrorContainer}" />
+        <Setter Property="OnMissingContainerBrush" Value="{StaticResource M3.OnErrorContainer}" />
+    </Style>
+
+    <!--  ===== 图片和视频 =====  -->
+    <Style Selector="Border.msg-image">
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Medium}" />
+    </Style>
+    <Style Selector="Border.msg-video">
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Medium}" />
+        <Setter Property="Background" Value="{StaticResource M3.SurfaceContainerHighest}" />
+    </Style>
+    <!--  图片上播放键和时长角标的半透明底  -->
+    <Style Selector="Border.msg-scrim">
+        <Setter Property="Background" Value="{StaticResource M3.Scrim}" />
+        <Setter Property="Opacity" Value="0.5" />
+    </Style>
+    <!--  没有封面时播放键改放在中性底块上  -->
+    <Style Selector="Border.msg-video.no-cover Border.msg-scrim">
+        <Setter Property="Background" Value="{StaticResource M3.Primary}" />
+        <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="m3|MaterialSymbol.msg-play-icon">
+        <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Border.msg-video.no-cover m3|MaterialSymbol.msg-play-icon">
+        <Setter Property="Foreground" Value="{StaticResource M3.OnPrimary}" />
+    </Style>
+    <Style Selector="TextBlock.msg-video-duration">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography LabelSmall}" />
+        <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Border.msg-missing-pill">
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Full}" />
+        <Setter Property="Padding" Value="10,4" />
+        <Setter Property="Margin" Value="8" />
+        <Setter Property="Background" Value="{StaticResource M3.ErrorContainer}" />
+    </Style>
+    <Style Selector="Border.msg-missing-pill > TextBlock">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography LabelMedium}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnErrorContainer}" />
+    </Style>
+
+    <!--  本地没有的图片或视频: 中性的占位块 (浅色容器 + 细描边 + 灰色图标和文字), 不用警告色.
+          缺图在旧备份里很常见, 用红色会满屏都是警告  -->
+    <Style Selector="Border.msg-broken-media">
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Medium}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Background" Value="{StaticResource M3.SurfaceContainerHighest}" />
+        <Setter Property="BorderBrush" Value="{StaticResource M3.OutlineVariant}" />
+        <Setter Property="TextElement.Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+    </Style>
+    <Style Selector="Border.msg-broken-media.compact">
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Small}" />
+    </Style>
+    <Style Selector="Border.msg-broken-media m3|MaterialSymbol">
+        <Setter Property="Foreground" Value="{StaticResource M3.Outline}" />
+    </Style>
+    <Style Selector="Border.msg-broken-media TextBlock.msg-broken-text">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography LabelMedium}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+    </Style>
+    <Style Selector="Border.msg-broken-media.compact TextBlock.msg-broken-text">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography LabelSmall}" />
+    </Style>
+
+    <!--  ===== 卡片 (文件, 合并转发, 名片, 小程序) =====  -->
+    <!--  内边距和边框宽度在代码里设置, 因为卡片高度是按它们算的.
+          SurfaceBright: 浅色模式下和 SurfaceContainerLowest 一样接近白色, 深色模式下是更亮一级的容器色
+          (深色模式下 Lowest 是纯黑, 卡片看起来像个洞)  -->
+    <Style Selector="Border.msg-card">
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Large}" />
+        <Setter Property="Background" Value="{StaticResource M3.SurfaceBright}" />
+        <Setter Property="BorderBrush" Value="{StaticResource M3.OutlineVariant}" />
+        <Setter Property="TextElement.Foreground" Value="{StaticResource M3.OnSurface}" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background" Duration="0:0:0.15" />
+                <BrushTransition Property="BorderBrush" Duration="0:0:0.15" />
+            </Transitions>
+        </Setter>
+    </Style>
+    <!--
+        可点的卡片悬停时底色加深一级, 相当于 M3 的悬停状态层 (8% 内容色). 卡片的点击由消息文本控件统一处理,
+        尺寸也是按卡片精确算的, 所以不换成库的 ClickableSurface
+    -->
+    <Style Selector="Border.msg-card.interactive:pointerover">
+        <Setter Property="Background" Value="{StaticResource M3.SurfaceContainer}" />
+        <Setter Property="BorderBrush" Value="{StaticResource M3.Outline}" />
+    </Style>
+    <Style Selector="Border.msg-card TextBlock.msg-card-title">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography TitleSmall}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurface}" />
+    </Style>
+    <Style Selector="Border.msg-card TextBlock.msg-card-sub">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography BodySmall}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+    </Style>
+    <Style Selector="Border.msg-card TextBlock.msg-card-sub.empty">
+        <Setter Property="Foreground" Value="{StaticResource M3.Outline}" />
+    </Style>
+    <Style Selector="Border.msg-card TextBlock.msg-card-sub.missing">
+        <Setter Property="Foreground" Value="{StaticResource M3.Error}" />
+    </Style>
+    <Style Selector="Border.msg-card TextBlock.msg-card-label">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography LabelMedium}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+    </Style>
+    <Style Selector="Border.msg-card m3|MaterialSymbol.msg-card-chevron">
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+    </Style>
+    <Style Selector="Border.msg-card-divider">
+        <Setter Property="Background" Value="{StaticResource M3.OutlineVariant}" />
+    </Style>
+
+    <!--  文件类型方块: 图标按扩展名选  -->
+    <Style Selector="Border.msg-file-icon">
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Medium}" />
+        <Setter Property="Background" Value="{StaticResource M3.TertiaryContainer}" />
+        <Setter Property="TextElement.Foreground" Value="{StaticResource M3.OnTertiaryContainer}" />
+    </Style>
+
+    <Style Selector="Border.msg-card-avatar">
+        <Setter Property="Background" Value="{StaticResource M3.SurfaceContainerHigh}" />
+    </Style>
+
+    <Style Selector="Border.msg-miniapp-icon">
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Small}" />
+        <Setter Property="Background" Value="{StaticResource M3.SurfaceContainerHigh}" />
+    </Style>
+    <Style Selector="Border.msg-miniapp-preview">
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Medium}" />
+        <Setter Property="Background" Value="{StaticResource M3.SurfaceContainerHigh}" />
+    </Style>
+
+    <!--  小程序卡片上带描边的小品牌标记. 保留品牌色, 两种颜色都够浅, 在深色表面上也看得清  -->
+    <Style Selector="Border.msg-brand-badge">
+        <Setter Property="Height" Value="16" />
+        <Setter Property="MinWidth" Value="20" />
+        <Setter Property="Padding" Value="4,0" />
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.ExtraSmall}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <!--  不设固定行高: 固定 12 时 "Q" 的尾巴落在行框外被裁掉, 自然行高把下伸部分算在内  -->
+    <Style Selector="Border.msg-brand-badge > TextBlock">
+        <Setter Property="FontSize" Value="9" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="LineHeight" Value="NaN" />
+    </Style>
+    <Style Selector="Border.msg-brand-badge.up">
+        <Setter Property="BorderBrush" Value="#FF5B97" />
+    </Style>
+    <Style Selector="Border.msg-brand-badge.up > TextBlock">
+        <Setter Property="Foreground" Value="#FF5B97" />
+    </Style>
+    <Style Selector="Border.msg-brand-badge.qq">
+        <Setter Property="BorderBrush" Value="#1EA0E6" />
+    </Style>
+    <Style Selector="Border.msg-brand-badge.qq > TextBlock">
+        <Setter Property="Foreground" Value="#1EA0E6" />
+    </Style>
+</Styles>

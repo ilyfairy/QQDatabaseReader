@@ -1,9 +1,16 @@
+using System;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Markup.Xaml;
-using System.Collections.Generic;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Material3Expressive.Components;
+using Material3Expressive.Foundation.Overlays;
+using Microsoft.Extensions.DependencyInjection;
 using QQDatabaseExplorer.Services;
-using QQDatabaseExplorer.Utilities;
 using QQDatabaseExplorer.ViewModels;
 
 namespace QQDatabaseExplorer.Views;
@@ -12,6 +19,9 @@ public partial class DatabaseTab : UserControl
 {
     private readonly DatabaseTabViewModel _viewModel;
 
+    /// <summary>行菜单对应的文件</summary>
+    private DatabaseSourceFile? _menuFile;
+
     public DatabaseTab(DatabaseTabViewModel viewModel, ViewModelTokenService viewModelTokenService)
     {
         viewModelTokenService.AutoRegister(viewModel.ViewModelToken, this);
@@ -19,72 +29,94 @@ public partial class DatabaseTab : UserControl
         _viewModel = viewModel;
         DataContext = viewModel;
         InitializeComponent();
+
+        ScrollBarGutter.Attach(SourcesScroll, SourcesPanel, 24);
     }
 
-    private void DatabaseGroup_ContextRequested(object? sender, Avalonia.Input.ContextRequestedEventArgs e)
-    {
-        if ((sender as Control)?.DataContext is not LoadedDatabaseGroup group ||
-            sender is not Control owner)
-        {
-            return;
-        }
+    // ---------- 页面操作 ----------
 
-        var contextMenu = new ContextMenu
+    private async void CloseAll_Click(object? sender, RoutedEventArgs e)
+    {
+        await _viewModel.CloseAllDatabasesAsync();
+    }
+
+    private void Menu_DismissRequested(object? sender, DismissRequestedEventArgs e)
+    {
+        if (sender is DropdownMenu menu)
+            menu.IsOpen = false;
+    }
+
+    // ---------- 文件行 ----------
+
+    private void File_Click(object? sender, RoutedEventArgs e)
+    {
+        // 只认整行的点击, 不认行内控件冒泡上来的 Click
+        if (sender is Control { DataContext: DatabaseSourceFile file } row && ReferenceEquals(e.Source, sender))
+            OpenFileMenu(row, file, pointer: null);
+    }
+
+    private void File_ContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (sender is Control { DataContext: DatabaseSourceFile file } row)
         {
-            ItemsSource = new Control[]
+            // 右键时菜单出现在光标处; 键盘的菜单键没有位置, 出现在行下面
+            OpenFileMenu(row, file, e.TryGetPosition(row, out var position) ? position : null);
+            e.Handled = true;
+        }
+    }
+
+    /// <param name="pointer">光标在行内的位置; 为 null 时菜单出现在行的左下方</param>
+    private void OpenFileMenu(Control target, DatabaseSourceFile file, Point? pointer)
+    {
+        _menuFile = file;
+        ExportMenuItem.IsVisible = file.CanExport;
+        RemoveMenuItem.IsEnabled = file.CanRemove;
+        RemoveMenuItem.SupportingText = file.CanRemove ? null : "随整组移除";
+        FileMenu.PlacementTarget = target;
+        // 菜单默认贴在行的下边缘左侧, 偏移量从那里算起
+        FileMenu.Offset = pointer is { } p ? new Vector(p.X, p.Y - target.Bounds.Height) : default;
+        FileMenu.IsOpen = true;
+    }
+
+    private async void ExportFile_Click(object? sender, RoutedEventArgs e)
+    {
+        FileMenu.IsOpen = false;
+        if (_menuFile is { CanExport: true } file)
+            await _viewModel.ExportDatabase(file.Item);
+    }
+
+    private void RemoveFile_Click(object? sender, RoutedEventArgs e)
+    {
+        FileMenu.IsOpen = false;
+        if (_menuFile is { CanRemove: true } file)
+            _viewModel.RemoveDatabase(file.Item);
+    }
+}
+
+/// <summary>竖向滚动条出现时会占用内容右侧的宽度, 这时从内容的右边距里扣掉这部分, 让内容右边缘和上方的标题, 按钮对齐</summary>
+internal static class ScrollBarGutter
+{
+    public static void Attach(ScrollViewer scrollViewer, Control content, double rightMargin)
+    {
+        scrollViewer.TemplateApplied += (_, e) =>
+        {
+            if (e.NameScope.Find<ScrollBar>("PART_VerticalScrollBar") is not { } bar)
+                return;
+
+            void Sync()
             {
-                new MenuItem
-                {
-                    Header = "编辑",
-                    Command = _viewModel.EditDatabaseGroupCommand,
-                    CommandParameter = group,
-                },
-                new MenuItem
-                {
-                    Header = "移除",
-                    Command = _viewModel.RemoveDatabaseGroupCommand,
-                    CommandParameter = group,
-                },
-            },
+                var right = Math.Max(0, rightMargin - (bar.IsVisible ? bar.Bounds.Width : 0));
+                var margin = content.Margin;
+                if (Math.Abs(margin.Right - right) > 0.5)
+                    content.Margin = new Thickness(margin.Left, margin.Top, right, margin.Bottom);
+            }
+
+            bar.PropertyChanged += (_, args) =>
+            {
+                if (args.Property == Visual.BoundsProperty || args.Property == Visual.IsVisibleProperty)
+                    Sync();
+            };
+            Sync();
         };
-        ContextMenuHelper.Open(owner, contextMenu);
-        e.Handled = true;
-    }
-
-    private void DatabaseItem_ContextRequested(object? sender, Avalonia.Input.ContextRequestedEventArgs e)
-    {
-        if ((sender as Control)?.DataContext is not LoadedDatabaseItem item ||
-            sender is not Control owner)
-        {
-            return;
-        }
-
-        var menuItems = new List<Control>();
-        if (CanExportDatabase(item))
-        {
-            menuItems.Add(new MenuItem
-            {
-                Header = "导出成无加密数据库(同时可以修复损坏的数据)",
-                Command = _viewModel.ExportDatabaseCommand,
-                CommandParameter = item,
-            });
-        }
-
-        menuItems.Add(new MenuItem
-        {
-            Header = "移除",
-            Command = _viewModel.RemoveDatabaseCommand,
-            CommandParameter = item,
-            IsEnabled = item.Database is not null,
-        });
-
-        var contextMenu = new ContextMenu { ItemsSource = menuItems };
-        ContextMenuHelper.Open(owner, contextMenu);
-        e.Handled = true;
-    }
-
-    private static bool CanExportDatabase(LoadedDatabaseItem item)
-    {
-        return item.CanExport && item.Kind != LoadedDatabaseItemKind.IcalinguaMessageDb;
     }
 }

@@ -5,19 +5,27 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
 using QQDatabaseExplorer.Controls;
 using QQDatabaseExplorer.Models;
 using QQDatabaseExplorer.Services;
 using QQDatabaseExplorer.Utilities;
-using Ursa.Controls;
+using QQDatabaseExplorer.ViewModels.MessageTab;
 
 namespace QQDatabaseExplorer.Views;
 
-public partial class ForwardedMessageDialog : UrsaWindow
+/// <summary>
+/// 在窗口内对话框中显示合并转发的聊天记录. 记录里嵌套的合并转发作为同一对话框的下一层打开;
+/// 返回 (或 Esc) 回到上一层, 在第一层按 Esc 关闭对话框
+/// </summary>
+public partial class ForwardedMessageDialog : UserControl
 {
     private readonly IClipboardService _clipboard;
+    private readonly Stack<(string Title, IReadOnlyList<AvaQQMessage> Messages, Vector Offset)> _levels = new();
+    private string _title = string.Empty;
+    private IReadOnlyList<AvaQQMessage> _messages = [];
 
     public ForwardedMessageDialog(
         ForwardedMessageCard card,
@@ -25,26 +33,63 @@ public partial class ForwardedMessageDialog : UrsaWindow
     {
         InitializeComponent();
         _clipboard = App.Host.Services.GetRequiredService<IClipboardService>();
+        ShowLevel(CreateDialogTitle(card.Title), messages.Count > 0 ? messages : CreatePreviewFallback(card));
+    }
 
-        var title = CreateDialogTitle(card.Title);
-        Title = title;
-        DialogTitleTextBlock.Text = title;
-        MessageItemsControl.ItemsSource = messages.Count > 0
-            ? messages
-            : CreatePreviewFallback(card);
+    /// <summary>请对话框宿主关闭这个对话框</summary>
+    public event EventHandler? CloseRequested;
+
+    private void ShowLevel(string title, IReadOnlyList<AvaQQMessage> messages)
+    {
+        _title = title;
+        _messages = messages;
+        MessageRowGrouping.Apply(messages);
+        TitleText.Text = title;
+        SubtitleText.Text = _levels.Count > 0 ? $"第 {_levels.Count + 1} 层 · {messages.Count} 条消息" : $"{messages.Count} 条消息";
+        BackButton.IsVisible = _levels.Count > 0;
+        MessageItemsControl.ItemsSource = messages;
+        MessageScrollViewer.Offset = default;
+    }
+
+    private void OpenNested(ForwardedMessageCard card, IReadOnlyList<AvaQQMessage> messages)
+    {
+        _levels.Push((_title, _messages, MessageScrollViewer.Offset));
+        ShowLevel(CreateDialogTitle(card.Title), messages.Count > 0 ? messages : CreatePreviewFallback(card));
+    }
+
+    private bool GoBack()
+    {
+        if (_levels.Count == 0)
+            return false;
+
+        var (title, messages, offset) = _levels.Pop();
+        ShowLevel(title, messages);
+        Dispatcher.UIThread.Post(() => MessageScrollViewer.Offset = offset, DispatcherPriority.Background);
+        return true;
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        if (e.Key == Key.Escape || (e.Key == Key.W && e.KeyModifiers.HasFlag(KeyModifiers.Control)))
+        // 没被处理的 Escape 传到对话框时关闭它; 在嵌套层级时改为返回上一层
+        if (e.Key == Key.Escape && GoBack())
         {
-            Close();
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.W && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        {
+            CloseRequested?.Invoke(this, EventArgs.Empty);
             e.Handled = true;
             return;
         }
 
         base.OnKeyDown(e);
     }
+
+    private void Back_Click(object? sender, RoutedEventArgs e) => GoBack();
+
+    private void Close_Click(object? sender, RoutedEventArgs e) => CloseRequested?.Invoke(this, EventArgs.Empty);
 
     private void MessageBubble_ContextRequested(object? sender, ContextRequestedEventArgs e)
     {
@@ -91,8 +136,7 @@ public partial class ForwardedMessageDialog : UrsaWindow
         if (forwardedSegment?.ForwardedMessage is { } card)
         {
             e.Handled = true;
-            var dialog = new ForwardedMessageDialog(card, message.ForwardedMessages);
-            dialog.Show(this);
+            OpenNested(card, message.ForwardedMessages);
             return;
         }
 

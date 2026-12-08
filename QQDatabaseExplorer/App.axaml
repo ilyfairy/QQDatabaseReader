@@ -1,54 +1,143 @@
 <Application
     x:Class="QQDatabaseExplorer.App"
+    Name="QQDatabaseExplorer"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:QQDatabaseExplorer.Controls"
-    xmlns:semi="https://irihi.tech/semi"
-    xmlns:usemi="clr-namespace:Ursa.Themes.Semi;assembly=Ursa.Themes.Semi"
-RequestedThemeVariant="Default">
-    <!--  "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options.  -->
+    xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+    xmlns:services="using:QQDatabaseExplorer.Services"
+    RequestedThemeVariant="Default">
+    <!--  默认跟随系统; ThemeService 按外观设置切换  -->
 
     <Application.Resources>
-        <FontFamily x:Key="DefaultFontFamily">Inter, Microsoft YaHei UI, Segoe UI Emoji, fonts:QQDatabaseExplorerEmoji#Noto Color Emoji</FontFamily>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <!--
+                    启动时 ThemeService 按设置替换种子色, 配色风格和对比度.
+                    紧凑密度: 桌面上用 M3 的紧凑尺寸 (输入框 48, 列表行 48/64/80, 小按钮 36, 导航轨间距收紧)
+                -->
+                <m3:MaterialResource>
+                    <m3:ColorScheme Seed="#8B6FF0" Variant="Vibrant" />
+                    <m3:CompactDensityTokenSource />
+                    <!--  本程序的调整 (导航轨收窄), 后加的优先  -->
+                    <services:AppTokenSource />
+                </m3:MaterialResource>
+            </ResourceDictionary.MergedDictionaries>
+
+            <!--
+                M3 形状刻度 (和库的 Sys.Shape Token 数值一致). 形状不随主题变, 用 StaticResource 引用,
+                比 {m3:Token} 省掉每个元素一个绑定, 消息行这类热路径也能用
+            -->
+            <CornerRadius x:Key="M3.Shape.ExtraSmall">4</CornerRadius>
+            <CornerRadius x:Key="M3.Shape.Small">8</CornerRadius>
+            <CornerRadius x:Key="M3.Shape.Medium">12</CornerRadius>
+            <CornerRadius x:Key="M3.Shape.Large">16</CornerRadius>
+            <CornerRadius x:Key="M3.Shape.LargeIncreased">20</CornerRadius>
+            <CornerRadius x:Key="M3.Shape.ExtraLarge">28</CornerRadius>
+            <CornerRadius x:Key="M3.Shape.ExtraLargeTop">28,28,0,0</CornerRadius>
+            <CornerRadius x:Key="M3.Shape.ExtraLargeTopStart">28,0,0,0</CornerRadius>
+            <CornerRadius x:Key="M3.Shape.ExtraLargeIncreased">32</CornerRadius>
+            <CornerRadius x:Key="M3.Shape.Full">999</CornerRadius>
+
+            <!--  消息文字: 拉丁字母用 Roboto, 再回退到中文和 emoji 字体  -->
+            <FontFamily x:Key="DefaultFontFamily">fonts:Roboto#Roboto, Microsoft YaHei UI, Segoe UI Emoji, fonts:QQDatabaseExplorerEmoji#Noto Color Emoji</FontFamily>
+            <FontFamily x:Key="MonospaceFontFamily">Cascadia Code, Consolas, Microsoft YaHei UI, monospace</FontFamily>
+
+            <!--  共享的 M3 颜色画刷, 颜色由 Services/M3Palette.cs 按当前主题填写. 样式里用 StaticResource 引用, 比逐个元素绑定 token 快得多  -->
+            <SolidColorBrush x:Key="M3.Primary" />
+            <SolidColorBrush x:Key="M3.OnPrimary" />
+            <SolidColorBrush x:Key="M3.PrimaryContainer" />
+            <SolidColorBrush x:Key="M3.OnPrimaryContainer" />
+            <!--  文字选区: 半透明的 Primary 盖在文字背后, 文字保持原色, 在哪种气泡上都看得清  -->
+            <SolidColorBrush x:Key="M3.PrimarySelection" Opacity="0.3" />
+            <SolidColorBrush x:Key="M3.Secondary" />
+            <SolidColorBrush x:Key="M3.SecondaryContainer" />
+            <SolidColorBrush x:Key="M3.OnSecondaryContainer" />
+            <SolidColorBrush x:Key="M3.Tertiary" />
+            <SolidColorBrush x:Key="M3.TertiaryContainer" />
+            <SolidColorBrush x:Key="M3.OnTertiaryContainer" />
+            <SolidColorBrush x:Key="M3.Error" />
+            <SolidColorBrush x:Key="M3.ErrorContainer" />
+            <SolidColorBrush x:Key="M3.OnErrorContainer" />
+            <SolidColorBrush x:Key="M3.Surface" />
+            <SolidColorBrush x:Key="M3.SurfaceBright" />
+            <SolidColorBrush x:Key="M3.SurfaceContainerLowest" />
+            <SolidColorBrush x:Key="M3.SurfaceContainerLow" />
+            <SolidColorBrush x:Key="M3.SurfaceContainer" />
+            <SolidColorBrush x:Key="M3.SurfaceContainerHigh" />
+            <SolidColorBrush x:Key="M3.SurfaceContainerHighest" />
+            <SolidColorBrush x:Key="M3.OnSurface" />
+            <SolidColorBrush x:Key="M3.OnSurfaceVariant" />
+            <SolidColorBrush x:Key="M3.Outline" />
+            <SolidColorBrush x:Key="M3.OutlineVariant" />
+            <SolidColorBrush x:Key="M3.Scrim" />
+
+            <!--
+                ScrollViewer 换回 Avalonia 标准的 ScrollContentPresenter. M3E 库默认用 SmoothScroll 的呈现器, 它自己维护一份滚动位置;
+                程序有自己的平滑滚动 (SmoothScrollViewer), 并且会直接设置 Offset (滚到底, 跳转, 恢复锚点), 两套叠在一起时
+                设置的位置不会同步到画面: 滚动条已经到底, 画面还停在旧位置, 一滚动才跳过去.
+                布局和库一致: 滚动条叠在内容右边和底边上, 不占内容宽度, 样式仍是 M3 的
+            -->
+            <ControlTheme x:Key="{x:Type ScrollViewer}" TargetType="ScrollViewer">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Panel>
+                            <ScrollContentPresenter
+                                Name="PART_ContentPresenter"
+                                Padding="{TemplateBinding Padding}"
+                                Background="{TemplateBinding Background}"
+                                HorizontalSnapPointsAlignment="{TemplateBinding HorizontalSnapPointsAlignment}"
+                                HorizontalSnapPointsType="{TemplateBinding HorizontalSnapPointsType}"
+                                ScrollViewer.IsScrollInertiaEnabled="{TemplateBinding IsScrollInertiaEnabled}"
+                                VerticalSnapPointsAlignment="{TemplateBinding VerticalSnapPointsAlignment}"
+                                VerticalSnapPointsType="{TemplateBinding VerticalSnapPointsType}">
+                                <ScrollContentPresenter.GestureRecognizers>
+                                    <ScrollGestureRecognizer
+                                        CanHorizontallyScroll="{Binding CanHorizontallyScroll, ElementName=PART_ContentPresenter}"
+                                        CanVerticallyScroll="{Binding CanVerticallyScroll, ElementName=PART_ContentPresenter}"
+                                        IsScrollInertiaEnabled="{Binding (ScrollViewer.IsScrollInertiaEnabled), ElementName=PART_ContentPresenter}" />
+                                </ScrollContentPresenter.GestureRecognizers>
+                            </ScrollContentPresenter>
+                            <ScrollBar
+                                Name="PART_HorizontalScrollBar"
+                                VerticalAlignment="Bottom"
+                                Orientation="Horizontal" />
+                            <ScrollBar
+                                Name="PART_VerticalScrollBar"
+                                HorizontalAlignment="Right"
+                                Orientation="Vertical" />
+                        </Panel>
+                    </ControlTemplate>
+                </Setter>
+            </ControlTheme>
+
+            <!--  窗口自己绘制整个标题栏 (标题栏按钮带有窗口装饰角色)  -->
+            <ControlTheme x:Key="{x:Type WindowDrawnDecorations}" TargetType="WindowDrawnDecorations">
+                <Setter Property="DefaultTitleBarHeight" Value="48" />
+                <Setter Property="DefaultFrameThickness" Value="0" />
+                <Setter Property="DefaultShadowThickness" Value="0" />
+                <Setter Property="Template">
+                    <WindowDrawnDecorationsTemplate>
+                        <WindowDrawnDecorationsContent />
+                    </WindowDrawnDecorationsTemplate>
+                </Setter>
+            </ControlTheme>
+        </ResourceDictionary>
     </Application.Resources>
 
     <Application.Styles>
-        <semi:SemiTheme Locale="zh-CN" />
-        <semi:DataGridSemiTheme />
-        <semi:SemiPopupAnimations />
-        <usemi:UrsaSemiTheme Locale="zh-CN"/>
-
-        <Style Selector="TextBlock">
-            <Setter Property="FontFamily" Value="{DynamicResource DefaultFontFamily}" />
-        </Style>
-
-        <Style Selector="SelectableTextBlock">
-            <Setter Property="FontFamily" Value="{DynamicResource DefaultFontFamily}" />
-        </Style>
+        <m3:MaterialTheme />
+        <StyleInclude Source="/Styles/Common.axaml" />
+        <StyleInclude Source="/Styles/Shell.axaml" />
+        <StyleInclude Source="/Styles/Messages.axaml" />
+        <StyleInclude Source="/Styles/MessageContent.axaml" />
+        <StyleInclude Source="/Styles/Export.axaml" />
+        <StyleInclude Source="/Styles/Databases.axaml" />
+        <StyleInclude Source="/Styles/Settings.axaml" />
 
         <Style Selector="ScrollViewer">
             <Setter Property="controls:SmoothScrollViewer.IsEnabled" Value="True" />
-        </Style>
-
-        <!-- 去除ListBoxItem选中样式 -->
-        <Style Selector="ListBox.NoSelect ListBoxItem">
-            <Style Selector="^:pointerover /template/ ContentPresenter">
-                <Setter Property="Background" Value="Transparent"/>
-            </Style>
-
-            <Style Selector="^:selected /template/ ContentPresenter">
-                <Setter Property="Background" Value="Transparent"/>
-                <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
-            </Style>
-
-            <Style Selector="^:selected:pointerover /template/ ContentPresenter">
-                <Setter Property="Background" Value="Transparent"/>
-                <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
-            </Style>
-
-            <Style Selector="^:pressed /template/ ContentPresenter">
-                <Setter Property="Background" Value="Transparent"/>
-            </Style>
         </Style>
     </Application.Styles>
 </Application>

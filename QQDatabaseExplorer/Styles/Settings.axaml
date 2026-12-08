@@ -1,0 +1,130 @@
+<Styles
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia">
+    <!--  设置页和工具窗口 (Protobuf 分析器, 获取密钥工具)  -->
+
+    <!--  ===== 设置页 =====  -->
+    <Style Selector="StackPanel.settings-page">
+        <Setter Property="MaxWidth" Value="720" />
+        <Setter Property="Margin" Value="24,16,24,32" />
+        <Setter Property="Spacing" Value="8" />
+    </Style>
+    <Style Selector="StackPanel.settings-group">
+        <Setter Property="Spacing" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+ListItem.SegmentedGap}}" />
+        <Setter Property="Margin" Value="0,0,0,20" />
+    </Style>
+    <!--
+        行: 浅色模式下在面板上接近白色, 深色模式下用更亮一级的容器色 (深色时 Lowest 是黑色).
+        没有在两种模式下都合适的单个 token (SurfaceBright 浅色时和面板同色), 所以按 .dark 切换
+    -->
+    <Style Selector="Border.settings-pane m3|SegmentedListItem">
+        <Setter Property="ContainerColor" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerLowest}}" />
+        <Setter Property="DisabledContainerColor" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerLowest}}" />
+    </Style>
+    <Style Selector="Border.settings-pane.dark m3|SegmentedListItem">
+        <Setter Property="ContainerColor" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerHigh}}" />
+        <Setter Property="DisabledContainerColor" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerHigh}}" />
+    </Style>
+
+    <!--  手动排版内容的行里的文字 (标题带值, 下方放控件)  -->
+    <Style Selector="TextBlock.setting-title">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography BodyLarge}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurface}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.setting-sub">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography BodyMedium}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.setting-value">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography LabelLarge}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.Primary}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <!--
+        开关行打开时整行保持原样, 只由开关表示状态 (多选模式的行默认选中时会换成 SecondaryContainer 底色).
+        选中色跟着行的普通底色走, 深浅色两套和上面一致
+    -->
+    <Style Selector="Border.settings-pane m3|SegmentedListItem.switch-row">
+        <Setter Property="SelectedContainerColor" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerLowest}}" />
+        <Setter Property="SelectedContentColor" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" />
+        <Setter Property="SelectedSupportingContentColor" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}" />
+        <Setter Property="SelectedLeadingContentColor" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}" />
+    </Style>
+    <Style Selector="Border.settings-pane.dark m3|SegmentedListItem.switch-row">
+        <Setter Property="SelectedContainerColor" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerHigh}}" />
+    </Style>
+
+    <Style Selector="m3|SegmentedListItem m3|MaterialSymbol.row-icon">
+        <Setter Property="Width" Value="24" />
+        <Setter Property="Height" Value="24" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+    </Style>
+    <Style Selector="m3|SegmentedListItem:disabled m3|MaterialSymbol.row-icon">
+        <Setter Property="Opacity" Value="0.38" />
+    </Style>
+
+    <!--  ===== 工具窗口 =====  -->
+    <!--  标题栏下方的面板, 同主窗口的内容面板  -->
+    <Style Selector="Border.tool-pane">
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.ExtraLargeTop}" />
+        <Setter Property="ClipToBounds" Value="True" />
+        <Setter Property="Padding" Value="20,16,20,16" />
+        <Setter Property="Background" Value="{StaticResource M3.Surface}" />
+        <Setter Property="TextElement.Foreground" Value="{StaticResource M3.OnSurface}" />
+    </Style>
+    <!--  只读输出 (日志, JSON, 字段树)  -->
+    <Style Selector="Border.output-area">
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Large}" />
+        <Setter Property="ClipToBounds" Value="True" />
+        <Setter Property="Background" Value="{StaticResource M3.SurfaceContainerLow}" />
+    </Style>
+    <Style Selector="SelectableTextBlock.output-text">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography BodyMedium}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurface}" />
+        <Setter Property="SelectionBrush" Value="{StaticResource M3.PrimaryContainer}" />
+        <Setter Property="SelectionForegroundBrush" Value="{StaticResource M3.OnPrimaryContainer}" />
+        <Setter Property="Padding" Value="16,12" />
+    </Style>
+
+    <!--  Protobuf 字段树  -->
+    <Style Selector="TreeView.field-tree TreeViewItem">
+        <Setter Property="MinHeight" Value="36" />
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Medium}" />
+        <Setter Property="Padding" Value="0,4,12,4" />
+    </Style>
+    <Style Selector="TextBlock.field-number">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography LabelLarge}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.Primary}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.wire-type">
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Small}" />
+        <Setter Property="Padding" Value="6,1" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Background" Value="{StaticResource M3.SurfaceContainerHighest}" />
+    </Style>
+    <Style Selector="Border.wire-type > TextBlock">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography LabelSmall}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+    </Style>
+    <Style Selector="TextBlock.field-description">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography BodySmall}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="Border.segment TextBlock.field-description">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography LabelLarge}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.Tertiary}" />
+    </Style>
+    <Style Selector="TextBlock.field-value">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography BodyMedium}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurface}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+</Styles>

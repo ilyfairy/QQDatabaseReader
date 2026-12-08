@@ -148,6 +148,7 @@ internal sealed class IcalinguaDatabaseRuntimeGroup
             {
                 DatabasePath = entry.Reader.RawDatabase.DatabaseFilePath,
                 DataPath = entry.DataPath,
+                SelfUin = entry.Config.Icalingua?.SelfUin,
             }))
             .ToList();
     }

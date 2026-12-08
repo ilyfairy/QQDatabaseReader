@@ -90,7 +90,14 @@ public partial class AvaQQMessage : ObservableObject
         Segments.Count == 1 &&
         Segments[0].Type is AvaQQMessageSegmentType.ForwardedMessage
             or AvaQQMessageSegmentType.SharedContact
-            or AvaQQMessageSegmentType.MiniApp;
+            or AvaQQMessageSegmentType.MiniApp
+            or AvaQQMessageSegmentType.File;
+
+    public bool IsImageOnly =>
+        Segments.Count == 1 && Segments[0].Type == AvaQQMessageSegmentType.Image;
+
+    /// <summary>只有一张卡片或图片时不画气泡, 除非有引用需要气泡</summary>
+    public bool IsBubbleless => (IsCardOnly || IsImageOnly) && !HasReply;
 
     public bool IsVoiceOnly =>
         Segments.Count == 1 && Segments[0].Type == AvaQQMessageSegmentType.Voice;
@@ -143,13 +150,20 @@ public partial class AvaQQMessage : ObservableObject
 
     public double MessageMinHeight => IsSystemHint ? 28 : 42;
 
-    public Thickness MessageContentPadding => IsCardOnly
+    public Thickness MessageContentPadding => IsBubbleless
         ? new Thickness(0)
-        : IsVideoOnly
+        : IsCardOnly || IsImageOnly
             ? new Thickness(6)
+        : IsVideoOnly
+            ? new Thickness(4)
         : IsVoiceOnly
-            ? new Thickness(10, 4)
-            : new Thickness(10, 8);
+            ? new Thickness(10, 6, 14, 6)
+            : new Thickness(14, 9);
+
+    /// <summary>气泡旁显示的时刻; 日期由日期标签显示</summary>
+    public string ShortTimeText => MessageTime <= 0
+        ? string.Empty
+        : DateTimeOffset.FromUnixTimeSeconds(MessageTime).LocalDateTime.ToString("HH:mm");
 
     public string HoverTimeText
     {
@@ -177,6 +191,58 @@ public partial class AvaQQMessage : ObservableObject
 
     [ObservableProperty]
     public partial bool IsJumpHighlightVisible { get; set; }
+
+    /// <summary>由数据库所属账号发送; 靠右显示, 用主色</summary>
+    public bool IsOwnMessage { get; set; }
+
+    public bool IsOtherMessage => !IsOwnMessage;
+
+    public Avalonia.Controls.Dock BubbleDock => IsOwnMessage ? Avalonia.Controls.Dock.Right : Avalonia.Controls.Dock.Left;
+
+    public Avalonia.Layout.HorizontalAlignment BubbleAlignment =>
+        IsOwnMessage ? Avalonia.Layout.HorizontalAlignment.Right : Avalonia.Layout.HorizontalAlignment.Left;
+
+    /// <summary>与不久前的上一条消息发送人相同: 不再重复显示头像和名字</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowSenderHeader), nameof(ShowAvatar), nameof(BubbleCornerRadius), nameof(RowMargin))]
+    public partial bool IsContinuation { get; set; }
+
+    /// <summary>下一条消息和它是同一组 (见 <see cref="IsContinuation"/>): 气泡和下一条衔接</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BubbleCornerRadius))]
+    public partial bool HasContinuationAfter { get; set; }
+
+    /// <summary>已加载列表中某天的第一条消息: 上方显示日期标签</summary>
+    [ObservableProperty]
+    public partial bool ShowDateSeparator { get; set; }
+
+    [ObservableProperty]
+    public partial string DateSeparatorText { get; set; } = string.Empty;
+
+    public bool ShowSenderHeader => IsNormalMessage && !IsOwnMessage && (!IsContinuation || IsRecalledMessage);
+
+    public bool ShowAvatar => IsNormalMessage && !IsOwnMessage && !IsContinuation;
+
+    /// <summary>
+    /// 头像一侧 (自己的消息为右侧) 的上角总是小圆角; 下角在同组还有下一条时也用小圆角, 和下一条衔接,
+    /// 组里最后一条用大圆角. 另一侧都是大圆角
+    /// </summary>
+    public CornerRadius BubbleCornerRadius
+    {
+        get
+        {
+            const double small = 6;
+            const double large = 20;
+            var bottom = HasContinuationAfter ? small : large;
+            return IsOwnMessage
+                ? new CornerRadius(large, small, bottom, large)
+                : new CornerRadius(small, large, large, bottom);
+        }
+    }
+
+    public Thickness RowMargin => IsSystemHint
+        ? new Thickness(0, 6)
+        : IsContinuation ? new Thickness(0, 2, 0, 0) : new Thickness(0, 10, 0, 0);
 
     public void ApplyMentionHighlight(bool highlight)
     {

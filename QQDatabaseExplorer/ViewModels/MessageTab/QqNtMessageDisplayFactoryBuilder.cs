@@ -23,7 +23,8 @@ internal static class QqNtMessageDisplayFactoryBuilder
         var mediaResolver = new QqNtMessageMediaResolver(mediaApplier);
         var forwardedMessageFactory = new QqNtForwardedMessageDisplayFactory(
             mediaResolver,
-            highlightMentions);
+            highlightMentions,
+            localMediaContextFactory.GetNtSelf);
         var recalledOriginalMessageFactory = new QqNtRecalledOriginalMessageFactory();
         var systemHintFactory = new QqNtSystemHintDisplayFactory(
             participantResolver.ResolveSystemHintParticipantName,

@@ -1,6 +1,6 @@
-using System;
 using Avalonia.Controls;
 using Avalonia.Input;
+using ComposeAnimation;
 using Microsoft.Extensions.DependencyInjection;
 using QQDatabaseExplorer.Services;
 using QQDatabaseExplorer.Utilities;
@@ -23,13 +23,13 @@ public partial class ProtobufAnalyzerDialog : Window
         ProtobufAnalyzerDialogViewModel viewModel,
         IClipboardService clipboard)
     {
+        AnimationScope.Initialize(this);
         DataContext = viewModel;
         _viewModel = viewModel;
         _clipboard = clipboard ?? App.Host.Services.GetRequiredService<IClipboardService>();
         InitializeComponent();
 
         KeyDown += OnKeyDown;
-        Opened += OnOpened;
     }
 
     public void LoadProtobuf(string? base64)
@@ -80,32 +80,4 @@ public partial class ProtobufAnalyzerDialog : Window
         ContextMenuHelper.Open(owner, contextMenu);
         e.Handled = true;
     }
-
-    private void OnOpened(object? sender, EventArgs e)
-    {
-        if (OperatingSystem.IsWindowsVersionAtLeast(10))
-            TryEnableDarkTitleBar();
-    }
-
-    private void TryEnableDarkTitleBar()
-    {
-        try
-        {
-            var handle = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
-            if (handle != IntPtr.Zero)
-            {
-                const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
-                int useDarkMode = 1;
-                NativeMethods.DwmSetWindowAttribute(handle, DWMWA_USE_IMMERSIVE_DARK_MODE, ref useDarkMode, sizeof(int));
-            }
-        }
-        catch { }
-    }
-}
-
-internal static partial class NativeMethods
-{
-    [System.Runtime.InteropServices.LibraryImport("dwmapi.dll")]
-    internal static partial int DwmSetWindowAttribute(
-        nint hwnd, int dwAttribute, ref int pvAttribute, int cbAttribute);
 }

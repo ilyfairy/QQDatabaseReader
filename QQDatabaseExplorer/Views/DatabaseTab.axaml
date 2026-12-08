@@ -1,64 +1,213 @@
-<UserControl xmlns="https://github.com/avaloniaui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             xmlns:vm="using:QQDatabaseExplorer.ViewModels"
-             xmlns:svc="using:QQDatabaseExplorer.Services"
-             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="QQDatabaseExplorer.Views.DatabaseTab"
-             x:DataType="vm:DatabaseTabViewModel">
+<UserControl
+    x:Class="QQDatabaseExplorer.Views.DatabaseTab"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ca="https://github.com/Shirasagi0012/ComposeAnimation"
+    xmlns:controls="using:QQDatabaseExplorer.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:shapeControls="using:MaterialShapes.Controls"
+    xmlns:shapes="using:MaterialShapes"
+    xmlns:vm="using:QQDatabaseExplorer.ViewModels"
+    d:DesignHeight="720"
+    d:DesignWidth="1100"
+    x:DataType="vm:DatabaseTabViewModel"
+    mc:Ignorable="d">
 
-    <Border Padding="8">
-        <TreeView ItemsSource="{Binding DatabaseGroups}">
-            <TreeView.Styles>
-                <Style Selector="TreeViewItem">
-                    <Setter Property="IsExpanded" Value="True" />
-                </Style>
-            </TreeView.Styles>
-            <TreeView.ItemTemplate>
-                <TreeDataTemplate DataType="svc:LoadedDatabaseGroup" ItemsSource="{Binding Items}">
-                    <Border
-                        Padding="4,3"
-                        MinWidth="720"
-                        Background="Transparent"
-                        ContextRequested="DatabaseGroup_ContextRequested">
-                        <Grid ColumnDefinitions="120,*" VerticalAlignment="Center">
-                            <TextBlock
-                                Grid.Column="0"
-                                Text="{Binding Name}"
-                                FontWeight="SemiBold"
-                                VerticalAlignment="Center" />
-                            <TextBlock
-                                Grid.Column="1"
-                                Text="{Binding Items.Count, StringFormat='{}已打开 {0} 个文件或目录'}"
-                                Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
-                                VerticalAlignment="Center" />
-                        </Grid>
-                    </Border>
-                </TreeDataTemplate>
-            </TreeView.ItemTemplate>
-            <TreeView.DataTemplates>
-                <DataTemplate DataType="svc:LoadedDatabaseItem">
-                    <Border
-                        Padding="4,3"
-                        MinWidth="720"
-                        Background="Transparent"
-                        ContextRequested="DatabaseItem_ContextRequested">
-                        <Grid ColumnDefinitions="160,*" VerticalAlignment="Center">
-                            <TextBlock
-                                Grid.Column="0"
-                                Text="{Binding Name}"
-                                VerticalAlignment="Center" />
-                            <TextBlock
-                                Grid.Column="1"
-                                Text="{Binding FilePath}"
-                                Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
-                                TextTrimming="CharacterEllipsis"
-                                VerticalAlignment="Center" />
-                        </Grid>
-                    </Border>
-                </DataTemplate>
-            </TreeView.DataTemplates>
-        </TreeView>
-    </Border>
+
+    <Panel>
+        <Border Classes="content-pane">
+            <Grid RowDefinitions="Auto,*">
+
+                <!--  ===== 页面标题; 打开数据库和配置在标题栏的 "打开数据库" 菜单里, 这里只放本页的操作 =====  -->
+                <Grid
+                    MinHeight="56"
+                    Margin="24,16,20,12"
+                    ColumnDefinitions="*,Auto"
+                    ColumnSpacing="16">
+                    <StackPanel VerticalAlignment="Center" Spacing="4">
+                        <TextBlock Classes="page-title" Text="数据源" />
+                        <TextBlock
+                            Classes="label"
+                            IsVisible="{Binding HasSources}"
+                            Text="{Binding SourcesSummary}" />
+                    </StackPanel>
+                    <Button
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        Click="CloseAll_Click"
+                        Content="全部关闭"
+                        IsVisible="{Binding HasSources}"
+                        Theme="{StaticResource MaterialTextButtonTheme}"
+                        m3:MaterialButton.Icon="{m3:Symbol ClearAll}" />
+                </Grid>
+
+                <!--  ===== 已打开的数据库组 =====  -->
+                <ca:AnimatedVisibility
+                    Grid.Row="1"
+                    Classes="state"
+                    Visible="{Binding HasSources}">
+                    <ScrollViewer x:Name="SourcesScroll" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl
+                            x:Name="SourcesPanel"
+                            Classes="sources-page"
+                            ItemsSource="{Binding SourceGroups}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Spacing="16" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <!--  每组是一张分段卡片: 第 0 段是组标题, 后面每个文件或目录一段  -->
+                                <DataTemplate x:DataType="vm:DatabaseSourceGroup">
+                                    <StackPanel Classes="source-group">
+                                        <!--  标题段: 平台, 名称, 账号, 操作. 本身不可点, 操作是行尾的按钮  -->
+                                        <m3:SegmentedListItem
+                                            Classes="source-row source-header"
+                                            GroupCount="{Binding SegmentCount}"
+                                            GroupIndex="0"
+                                            SupportingContent="{Binding Summary}">
+                                            <m3:SegmentedListItem.LeadingContent>
+                                                <Border Classes="platform-tile">
+                                                    <m3:MaterialSymbol Symbol="{Binding Icon}" />
+                                                </Border>
+                                            </m3:SegmentedListItem.LeadingContent>
+                                            <m3:SegmentedListItem.Content>
+                                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                                    <TextBlock
+                                                        Classes="title"
+                                                        Text="{Binding Title}"
+                                                        TextTrimming="CharacterEllipsis" />
+                                                    <Border Classes="status-chip error" IsVisible="{Binding IsDamaged}">
+                                                        <StackPanel Orientation="Horizontal" Spacing="4">
+                                                            <m3:MaterialSymbol Symbol="Warning" />
+                                                            <TextBlock Text="已损坏, 部分可读" />
+                                                        </StackPanel>
+                                                    </Border>
+                                                </StackPanel>
+                                            </m3:SegmentedListItem.Content>
+                                            <m3:SegmentedListItem.TrailingContent>
+                                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                                    <Button
+                                                        Command="{Binding $parent[ItemsControl].((vm:DatabaseTabViewModel)DataContext).EditDatabaseGroupCommand}"
+                                                        CommandParameter="{Binding Group}"
+                                                        Content="编辑"
+                                                        Theme="{StaticResource MaterialTextButtonTheme}"
+                                                        m3:MaterialButton.Icon="{m3:Symbol Edit}" />
+                                                    <Button
+                                                        Command="{Binding $parent[ItemsControl].((vm:DatabaseTabViewModel)DataContext).RemoveDatabaseGroupCommand}"
+                                                        CommandParameter="{Binding Group}"
+                                                        Content="移除"
+                                                        Theme="{StaticResource MaterialTextButtonTheme}"
+                                                        m3:MaterialButton.Icon="{m3:Symbol Close}" />
+                                                </StackPanel>
+                                            </m3:SegmentedListItem.TrailingContent>
+                                        </m3:SegmentedListItem>
+
+                                        <!--  每个文件或目录一段, 点击或右键打开文件菜单 (导出, 移除)  -->
+                                        <ItemsControl ItemsSource="{Binding Files}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <StackPanel Classes="source-group" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:DatabaseSourceFile">
+                                                    <m3:SegmentedListItem
+                                                        Classes="source-row"
+                                                        Click="File_Click"
+                                                        ContextRequested="File_ContextRequested"
+                                                        GroupCount="{Binding SegmentCount}"
+                                                        GroupIndex="{Binding SegmentIndex}"
+                                                        InteractionMode="Click">
+                                                        <m3:SegmentedListItem.LeadingContent>
+                                                            <m3:MaterialSymbol Classes="file-icon" Symbol="{Binding Icon}" />
+                                                        </m3:SegmentedListItem.LeadingContent>
+                                                        <m3:SegmentedListItem.Content>
+                                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                                <TextBlock Classes="file-name" Text="{Binding Name}" />
+                                                                <TextBlock
+                                                                    Classes="file-role"
+                                                                    IsVisible="{Binding !IsDamaged}"
+                                                                    Text="{Binding Role}" />
+                                                                <TextBlock
+                                                                    Classes="file-role damaged"
+                                                                    IsVisible="{Binding IsDamaged}"
+                                                                    Text="已损坏, 部分可读" />
+                                                            </StackPanel>
+                                                        </m3:SegmentedListItem.Content>
+                                                        <m3:SegmentedListItem.SupportingContent>
+                                                            <TextBlock
+                                                                Classes="file-path"
+                                                                Text="{Binding FilePath}"
+                                                                ToolTip.Tip="{Binding FilePath}" />
+                                                        </m3:SegmentedListItem.SupportingContent>
+                                                        <m3:SegmentedListItem.TrailingContent>
+                                                            <m3:MaterialSymbol Classes="file-more" Symbol="MoreVert" />
+                                                        </m3:SegmentedListItem.TrailingContent>
+                                                    </m3:SegmentedListItem>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </ca:AnimatedVisibility>
+
+                <!--  ===== 还没打开: 空状态, 入口在标题栏的 "打开数据库" =====  -->
+                <ca:AnimatedVisibility
+                    Grid.Row="1"
+                    Classes="state"
+                    Visible="{Binding IsEmpty}">
+                    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                        <!--  撑满视口宽高, 内容才能居中; 窗口太矮时可以滚动  -->
+                        <controls:FillWidthPanel MinHeight="{Binding $parent[ScrollViewer].Viewport.Height}">
+                            <StackPanel
+                                MaxWidth="900"
+                                Margin="32,0,32,56"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Spacing="12">
+                                <StackPanel Classes="empty-state">
+                                    <Panel
+                                        Width="112"
+                                        Height="112"
+                                        HorizontalAlignment="Center">
+                                        <shapeControls:MaterialShapeView Background="{StaticResource M3.PrimaryContainer}" Shape="{x:Static shapes:MaterialShapeCatalog.Cookie9Sided}" />
+                                        <m3:MaterialSymbol
+                                            Width="48"
+                                            Height="48"
+                                            Fill="1"
+                                            Foreground="{StaticResource M3.OnPrimaryContainer}"
+                                            Symbol="Database" />
+                                    </Panel>
+                                    <TextBlock Classes="title" Text="还没有打开数据库" />
+                                    <TextBlock Classes="page-lead" Text="从右上角 “打开数据库” 打开, 也可以把数据库文件拖到窗口里" />
+                                </StackPanel>
+                            </StackPanel>
+                        </controls:FillWidthPanel>
+                    </ScrollViewer>
+                </ca:AnimatedVisibility>
+            </Grid>
+        </Border>
+
+        <m3:DropdownMenu x:Name="FileMenu" DismissRequested="Menu_DismissRequested">
+            <m3:DropdownMenuItem
+                Theme="{StaticResource MaterialExpressiveDropdownMenuItemTheme}"
+                x:Name="ExportMenuItem"
+                Click="ExportFile_Click"
+                Content="导出无加密数据库"
+                LeadingIcon="{m3:Symbol LockOpen}"
+                SupportingText="同时尽量修复损坏的页" />
+            <m3:DropdownMenuItem
+                Theme="{StaticResource MaterialExpressiveDropdownMenuItemTheme}"
+                x:Name="RemoveMenuItem"
+                Click="RemoveFile_Click"
+                Content="移除"
+                LeadingIcon="{m3:Symbol Close}" />
+        </m3:DropdownMenu>
+    </Panel>
 </UserControl>

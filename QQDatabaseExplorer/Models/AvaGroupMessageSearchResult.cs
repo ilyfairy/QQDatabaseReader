@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace QQDatabaseExplorer.Models;
@@ -160,6 +161,51 @@ public sealed class AvaGroupMessageSearchResult
         }
     }
 
+    /// <summary>Time on a result card: 23:02, 昨天 23:02, 7月5日 23:02, 2023/7/5 23:02</summary>
+    public string CardTimeText
+    {
+        get
+        {
+            if (MessageTime <= 0)
+                return string.Empty;
+
+            var messageTime = DateTimeOffset.FromUnixTimeSeconds(MessageTime).LocalDateTime;
+            var today = DateTime.Now.Date;
+            var days = (today - messageTime.Date).TotalDays;
+            var clock = messageTime.ToString("HH:mm");
+            if (days < 1)
+                return clock;
+            if (days < 2)
+                return $"昨天 {clock}";
+
+            return messageTime.Year == today.Year
+                ? $"{messageTime.Month}月{messageTime.Day}日 {clock}"
+                : $"{messageTime.Year}/{messageTime.Month}/{messageTime.Day} {clock}";
+        }
+    }
+
+    /// <summary>卡片时间的悬停提示里显示的完整时间</summary>
+    public string FullTimeText => MessageTime <= 0
+        ? string.Empty
+        : DateTimeOffset.FromUnixTimeSeconds(MessageTime).LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss");
+
+    /// <summary>结果卡片底部的小字: 发送人号码和消息 seq (企业微信的 seq 是发送时间, 所以不显示)</summary>
+    public string MetaText
+    {
+        get
+        {
+            var senderId = IsWeCom
+                ? null
+                : SenderId != 0
+                    ? $"QQ {SenderId}"
+                    : null;
+            var seq = IsWeCom || MessageSeq <= 0 ? null : $"seq {MessageSeq}";
+            return string.Join(" · ", new[] { senderId, seq }.Where(part => part is not null));
+        }
+    }
+
+    public bool HasMetaText => MetaText.Length > 0;
+
     // 企业微信的 MessageSeq 是发送时间，不显示。
     public string DetailText => IsWeCom ? SenderText : $"{SenderText} | seq {MessageSeq}";
 
@@ -192,6 +238,7 @@ public sealed class AvaGroupMessageSearchGroup : ObservableObject
 {
     private int _matchCount;
     private bool _isCounting;
+    private bool _isActive;
 
     public AvaConversationType ConversationType { get; init; } = AvaConversationType.Group;
     public uint GroupId { get; init; }
@@ -214,10 +261,7 @@ public sealed class AvaGroupMessageSearchGroup : ObservableObject
         set
         {
             if (SetProperty(ref _matchCount, value))
-            {
-                OnPropertyChanged(nameof(SummaryText));
-                OnPropertyChanged(nameof(ListSummaryText));
-            }
+                OnMatchCountTextChanged();
         }
     }
 
@@ -227,18 +271,68 @@ public sealed class AvaGroupMessageSearchGroup : ObservableObject
         set
         {
             if (SetProperty(ref _isCounting, value))
-            {
-                OnPropertyChanged(nameof(SummaryText));
-                OnPropertyChanged(nameof(ListSummaryText));
-            }
+                OnMatchCountTextChanged();
         }
+    }
+
+    /// <summary>是搜索页当前选中的会话 (会话行据此显示选中态)</summary>
+    public bool IsActive
+    {
+        get => _isActive;
+        set => SetProperty(ref _isActive, value);
+    }
+
+    /// <summary>会话列表里的数量角标, 搜索还能找到更多时显示 "12+"</summary>
+    public string MatchCountText => IsCounting ? $"{MatchCount}+" : MatchCount.ToString();
+
+    public bool IsPrivateConversation => ConversationType switch
+    {
+        AvaConversationType.Private or AvaConversationType.PCQQPrivate or AvaConversationType.AndroidMobileQQPrivate or AvaConversationType.WeComPrivate => true,
+        AvaConversationType.Icalingua => IcalinguaRoomId > 0,
+        _ => false,
+    };
+
+    /// <summary>群号或对方号码, 同消息页顶栏的副标题</summary>
+    public string NumberText
+    {
+        get
+        {
+            if (ConversationType is AvaConversationType.WeComGroup or AvaConversationType.WeComPrivate)
+                return IsPrivateConversation ? "企业微信单聊" : "企业微信群聊";
+
+            var number = ConversationType switch
+            {
+                AvaConversationType.Group or AvaConversationType.PCQQGroup => GroupId != 0 ? GroupId.ToString() : null,
+                AvaConversationType.Private or AvaConversationType.PCQQPrivate => PeerUin != 0 ? PeerUin.ToString() : PeerUid,
+                AvaConversationType.AndroidMobileQQGroup or AvaConversationType.AndroidMobileQQPrivate => AndroidMobileQQPeerUin,
+                AvaConversationType.Icalingua => IcalinguaRoomId != 0 ? Math.Abs(IcalinguaRoomId).ToString() : null,
+                _ => null,
+            };
+            if (string.IsNullOrWhiteSpace(number))
+                return IsPrivateConversation ? "私聊" : "群聊";
+
+            return IsPrivateConversation ? $"QQ {number}" : $"群号 {number}";
+        }
+    }
+
+    /// <summary>结果面板顶栏的副标题: 号码和结果数</summary>
+    public string HeaderSubtitle => IsCounting
+        ? $"{NumberText} · 已找到 {MatchCount} 条结果"
+        : $"{NumberText} · {MatchCount} 条结果";
+
+    private void OnMatchCountTextChanged()
+    {
+        OnPropertyChanged(nameof(SummaryText));
+        OnPropertyChanged(nameof(ListSummaryText));
+        OnPropertyChanged(nameof(MatchCountText));
+        OnPropertyChanged(nameof(HeaderSubtitle));
     }
 
     public string DisplayName
     {
         get
         {
-            return ConversationType switch
+            var name = ConversationType switch
             {
                 AvaConversationType.Group or AvaConversationType.PCQQGroup => FirstNonEmpty(GroupName, GroupId == 0 ? null : GroupId.ToString()),
                 AvaConversationType.Private => GetPrivateDisplayId(),
@@ -253,6 +347,10 @@ public sealed class AvaGroupMessageSearchGroup : ObservableObject
                     FirstNonEmpty(GroupName, WeComConversationId, "未知会话"),
                 _ => FirstNonEmpty(GroupName, PeerUid, "未知会话"),
             };
+            if (name.Length > 0)
+                return name;
+
+            return IsPrivateConversation ? "未知好友" : "未知群聊";
         }
     }
 

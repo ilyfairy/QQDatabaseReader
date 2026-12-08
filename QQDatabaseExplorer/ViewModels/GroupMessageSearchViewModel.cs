@@ -48,18 +48,106 @@ public partial class GroupMessageSearchViewModel : ViewModelBase
 
     public bool CanSearch => !IsSearching && !IsLoadingMore;
 
-    public bool ShowSearchOverlay => IsSearching && _results.Count == 0;
-
     public bool ShowInlineSearchProgress => IsSearching && _results.Count > 0;
 
     [ObservableProperty]
     public partial string StatusText { get; set; } = "打开消息数据库后可以搜索聊天记录";
+
+    /// <summary>StatusText 表示失败 (用 error 色显示)</summary>
+    [ObservableProperty]
+    public partial bool IsStatusError { get; set; }
+
+    /// <summary>群号 / QQ 号过滤条件无法解析</summary>
+    [ObservableProperty]
+    public partial string FilterErrorText { get; set; } = string.Empty;
+
+    /// <summary>页面上所显示结果的搜索词 (QueryText 随搜索框的输入变化)</summary>
+    [ObservableProperty]
+    public partial string ActiveQuery { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial bool HasSearchDatabase { get; set; }
 
     [ObservableProperty]
     public partial AvaGroupMessageSearchGroup? SelectedGroup { get; set; }
+
+    // ----- 给视图用的页面状态 -----
+
+    public bool HasActiveQuery => !string.IsNullOrEmpty(ActiveQuery);
+
+    public string HeaderTitle => HasActiveQuery ? $"“{ActiveQuery}” 的搜索结果" : "搜索";
+
+    // 空状态自带提示文字, 所以这时不再重复显示标题行
+    public bool ShowStatusLine => HasSearchDatabase && (HasActiveQuery || IsStatusError) && !IsSearchSettledWithoutResults;
+
+    public bool HasFilterError => FilterErrorText.Length > 0;
+
+    /// <summary>
+    /// 过滤框的辅助文字: 没有错误时是 null 而不是空字符串. 空字符串也会让输入框预留辅助文字那一行,
+    /// 固定 40 高的搜索框里输入区被挤没, 连提示文字都看不见
+    /// </summary>
+    public string? FilterSupportingText => HasFilterError ? FilterErrorText : null;
+
+    public bool HasGroupFilter => !string.IsNullOrEmpty(GroupFilterText);
+
+    // 只看搜索框自己: 只在过滤框里输入时上面的搜索框不显示清除按钮. 点它仍会连过滤一起清掉
+    public bool CanClear => HasActiveQuery || !string.IsNullOrEmpty(QueryText);
+
+    /// <summary>过滤框的补全建议, 按群名, 昵称或号码匹配已打开的会话</summary>
+    public System.Collections.ObjectModel.ObservableCollection<SearchFilterSuggestion> FilterSuggestions { get; } = [];
+
+    public bool HasFilterSuggestions => FilterSuggestions.Count > 0;
+
+    // 选中建议时写入过滤框, 这次文字变化不再刷新建议
+    private bool _applyingFilterSuggestion;
+
+    // 选中建议后不再弹出建议 (填入的号码会匹配到它自己, 焦点回到过滤框时又弹出来), 直到用户再改过滤框
+    private bool _filterSuggestionsSuppressed;
+
+    public string IdleHintText => _searchProviderFactory.HasQqNtFtsDatabase
+        ? "在左上角的搜索框输入关键词, 按回车搜索\n支持中文, 拼音, 首字母和链接"
+        : "在左上角的搜索框输入关键词, 按回车搜索";
+
+    public bool ShowNoDatabaseState => !HasSearchDatabase;
+
+    public bool ShowIdleState => HasSearchDatabase && !HasActiveQuery && !IsSearching;
+
+    public bool ShowResultsLoading => HasSearchDatabase && (IsSearching || IsLoadingMore) && _results.Count == 0;
+
+    public bool ShowNoResultsState => IsSearchSettledWithoutResults && !IsStatusError;
+
+    public string NoResultsHintText => CanLoadMore
+        ? "这一段记录里没有找到, 可以继续查找更早的记录"
+        : HasGroupFilter
+            ? "换个关键词试试, 或者去掉群号 / QQ 号过滤"
+            : "换个关键词试试";
+
+    public bool ShowErrorState => IsSearchSettledWithoutResults && IsStatusError;
+
+    public bool ShowNoSelectionState => HasSearchDatabase && !IsSearching && _groups.Count > 0 && SelectedGroup is null;
+
+    public bool ShowLoadMorePill => IsLoadingMore && _results.Count > 0;
+
+    private bool IsSearchSettledWithoutResults =>
+        HasSearchDatabase && HasActiveQuery && !IsSearching && !IsLoadingMore && _groups.Count == 0;
+
+    private static readonly string[] ViewStateProperties =
+    [
+        nameof(HasActiveQuery),
+        nameof(HeaderTitle),
+        nameof(ShowStatusLine),
+        nameof(CanClear),
+        nameof(ShowNoDatabaseState),
+        nameof(ShowIdleState),
+        nameof(ShowResultsLoading),
+        nameof(ShowNoResultsState),
+        nameof(NoResultsHintText),
+        nameof(ShowErrorState),
+        nameof(ShowNoSelectionState),
+        nameof(ShowLoadMorePill),
+        nameof(ShowInlineSearchProgress),
+        nameof(CanLoadMore),
+    ];
 
     public GroupMessageSearchViewModel(
         QQDatabaseService qqDatabaseService,
@@ -71,6 +159,8 @@ public partial class GroupMessageSearchViewModel : ViewModelBase
         _resultStore = new ConversationMessageSearchResultStore(_groups);
         Groups = _groups.ToNotifyCollectionChanged();
         Results = _results.ToNotifyCollectionChanged();
+        Groups.CollectionChanged += (_, _) => NotifyViewStateChanged();
+        Results.CollectionChanged += (_, _) => NotifyViewStateChanged();
         _qqDatabaseService = qqDatabaseService;
         var composition = ConversationMessageSearchCompositionFactory.Create(
             qqDatabaseService,
@@ -91,27 +181,161 @@ public partial class GroupMessageSearchViewModel : ViewModelBase
         await _resultNavigator.OpenAsync(result, clearMessageFilter: false);
     }
 
-    public async Task OpenResultInMessageTabAndClearFilterAsync(AvaGroupMessageSearchResult result)
-    {
-        await _resultNavigator.OpenAsync(result, clearMessageFilter: true);
-    }
-
     public Task<MessageCopyPayload> CreateSearchResultCopyPayloadAsync(AvaGroupMessageSearchResult result)
     {
         return _messageTabViewModel.CreateSearchResultCopyPayloadAsync(result);
     }
 
+    [RelayCommand]
+    private async Task ClearGroupFilter()
+    {
+        GroupFilterText = string.Empty;
+        if (HasActiveQuery)
+            await Search();
+    }
+
+    [RelayCommand]
+    private Task LoadMore()
+    {
+        return LoadMoreResultsAsync();
+    }
+
+    private void NotifyViewStateChanged()
+    {
+        foreach (var propertyName in ViewStateProperties)
+            OnPropertyChanged(propertyName);
+    }
+
+    private void SetStatus(string text, bool isError = false)
+    {
+        StatusText = text;
+        IsStatusError = isError;
+    }
+
     partial void OnIsSearchingChanged(bool value)
     {
         OnPropertyChanged(nameof(CanSearch));
-        OnPropertyChanged(nameof(CanLoadMore));
-        OnPropertyChanged(nameof(ShowSearchOverlay));
-        OnPropertyChanged(nameof(ShowInlineSearchProgress));
+        NotifyViewStateChanged();
+    }
+
+    partial void OnActiveQueryChanged(string value)
+    {
+        NotifyViewStateChanged();
+    }
+
+    partial void OnIsStatusErrorChanged(bool value)
+    {
+        NotifyViewStateChanged();
+    }
+
+    partial void OnHasSearchDatabaseChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IdleHintText));
+        NotifyViewStateChanged();
+    }
+
+    partial void OnQueryTextChanged(string value)
+    {
+        OnPropertyChanged(nameof(CanClear));
+    }
+
+    partial void OnGroupFilterTextChanged(string value)
+    {
+        FilterErrorText = string.Empty;
+        OnPropertyChanged(nameof(HasGroupFilter));
+        OnPropertyChanged(nameof(CanClear));
+        OnPropertyChanged(nameof(NoResultsHintText));
+        if (!_applyingFilterSuggestion)
+        {
+            _filterSuggestionsSuppressed = false;
+            UpdateFilterSuggestions();
+        }
+    }
+
+    /// <summary>按过滤框当前的文字重新列出建议</summary>
+    public void UpdateFilterSuggestions()
+    {
+        if (_filterSuggestionsSuppressed)
+        {
+            DismissFilterSuggestions();
+            return;
+        }
+
+        var suggestions = SearchFilterSuggestionBuilder.Build(_messageTabViewModel.AllConversations, GroupFilterText);
+        FilterSuggestions.Clear();
+        foreach (var suggestion in suggestions)
+            FilterSuggestions.Add(suggestion);
+        OnPropertyChanged(nameof(HasFilterSuggestions));
+    }
+
+    public void DismissFilterSuggestions()
+    {
+        if (FilterSuggestions.Count == 0)
+            return;
+
+        FilterSuggestions.Clear();
+        OnPropertyChanged(nameof(HasFilterSuggestions));
+    }
+
+    /// <summary>上下键在建议间移动; 第一次按下键选中第一条, 在两端循环</summary>
+    public void MoveFilterSuggestionHighlight(int delta)
+    {
+        if (FilterSuggestions.Count == 0)
+            return;
+
+        var current = -1;
+        for (var i = 0; i < FilterSuggestions.Count; i++)
+        {
+            if (FilterSuggestions[i].IsHighlighted)
+                current = i;
+        }
+
+        var next = current < 0
+            ? (delta > 0 ? 0 : FilterSuggestions.Count - 1)
+            : (current + delta + FilterSuggestions.Count) % FilterSuggestions.Count;
+        for (var i = 0; i < FilterSuggestions.Count; i++)
+            FilterSuggestions[i].IsHighlighted = i == next;
+    }
+
+    public SearchFilterSuggestion? HighlightedFilterSuggestion =>
+        FilterSuggestions.FirstOrDefault(static suggestion => suggestion.IsHighlighted);
+
+    /// <summary>把建议的号码填进过滤框; 已经搜索过时按新过滤重新搜索</summary>
+    public async Task ApplyFilterSuggestionAsync(SearchFilterSuggestion suggestion)
+    {
+        _applyingFilterSuggestion = true;
+        _filterSuggestionsSuppressed = true;
+        try
+        {
+            GroupFilterText = suggestion.Number;
+        }
+        finally
+        {
+            _applyingFilterSuggestion = false;
+        }
+
+        DismissFilterSuggestions();
+        if (HasActiveQuery)
+            await Search();
+    }
+
+    partial void OnFilterErrorTextChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasFilterError));
+        OnPropertyChanged(nameof(FilterSupportingText));
+    }
+
+    partial void OnSelectedGroupChanged(AvaGroupMessageSearchGroup? oldValue, AvaGroupMessageSearchGroup? newValue)
+    {
+        if (oldValue is not null)
+            oldValue.IsActive = false;
+        if (newValue is not null)
+            newValue.IsActive = true;
     }
 
     partial void OnSelectedGroupChanged(AvaGroupMessageSearchGroup? value)
     {
-        OnPropertyChanged(nameof(CanLoadMore));
+        NotifyViewStateChanged();
         if (!_suppressSelectedGroupRefresh)
             _ = RefreshVisibleResultsAsync(
                 value,
@@ -122,7 +346,7 @@ public partial class GroupMessageSearchViewModel : ViewModelBase
     partial void OnIsLoadingMoreChanged(bool value)
     {
         OnPropertyChanged(nameof(CanSearch));
-        OnPropertyChanged(nameof(CanLoadMore));
+        NotifyViewStateChanged();
     }
 
     private void OnDatabaseAdded(IQQDatabase database)
@@ -144,6 +368,7 @@ public partial class GroupMessageSearchViewModel : ViewModelBase
     private void RefreshDatabaseState()
     {
         HasSearchDatabase = _searchProviderFactory.HasSearchDatabase;
+        OnPropertyChanged(nameof(IdleHintText));
         if (!HasSearchDatabase)
         {
             _versionTracker.CancelSearch();
@@ -152,7 +377,7 @@ public partial class GroupMessageSearchViewModel : ViewModelBase
         }
         else if (_results.Count == 0)
         {
-            StatusText = _searchProviderFactory.ReadyStatusText;
+            SetStatus(_searchProviderFactory.ReadyStatusText);
         }
     }
 
@@ -170,24 +395,27 @@ public partial class GroupMessageSearchViewModel : ViewModelBase
 
         if (string.IsNullOrWhiteSpace(QueryText))
         {
-            StatusText = "请输入要搜索的内容";
+            SetStatus("请输入要搜索的内容", isError: true);
             return;
         }
 
         if (!_searchFilterParser.TryParse(GroupFilterText, out var conversationFilter, out var filterErrorMessage))
         {
-            StatusText = filterErrorMessage ?? "只能填写群号、QQ号或 Icalingua roomId";
+            FilterErrorText = filterErrorMessage ?? "只能填写群号, QQ 号或 Icalingua roomId";
             return;
         }
+
+        FilterErrorText = string.Empty;
 
         var searchVersion = _versionTracker.BeginSearch();
         var cancellationToken = BeginSearchCancellation();
         try
         {
             IsSearching = true;
-            StatusText = "搜索中...";
+            SetStatus("正在搜索...");
             ResetSearchResultState();
             var query = QueryText.Trim();
+            ActiveQuery = query;
             var searchResult = await _searchWorkflow.SearchAsync(
                 query,
                 conversationFilter,
@@ -210,7 +438,7 @@ public partial class GroupMessageSearchViewModel : ViewModelBase
         catch (Exception ex)
         {
             if (_versionTracker.IsCurrentSearch(searchVersion))
-                StatusText = $"搜索失败: {ex.Message}";
+                SetStatus($"搜索失败: {ex.Message}", isError: true);
         }
         finally
         {
@@ -267,7 +495,7 @@ public partial class GroupMessageSearchViewModel : ViewModelBase
         catch (Exception ex)
         {
             if (_versionTracker.IsCurrentSearch(searchVersion))
-                StatusText = $"加载更多失败: {ex.Message}";
+                SetStatus($"加载更多失败: {ex.Message}", isError: true);
         }
         finally
         {
@@ -297,6 +525,7 @@ public partial class GroupMessageSearchViewModel : ViewModelBase
 
         ResetSearchResultState();
         _searchSession.Reset();
+        ActiveQuery = string.Empty;
     }
 
     private void ResetSearchResultState()
@@ -304,15 +533,13 @@ public partial class GroupMessageSearchViewModel : ViewModelBase
         _resultStore.Clear();
         ClearVisibleResults();
         _lastVisibleResultCount = 0;
-        OnPropertyChanged(nameof(ShowSearchOverlay));
-        OnPropertyChanged(nameof(ShowInlineSearchProgress));
         SelectedGroup = null;
         _versionTracker.BeginVisibleResultsRefresh();
     }
 
     private void SetNoSearchDatabaseStatus()
     {
-        StatusText = ConversationMessageSearchStatusFormatter.CreateNoSearchDatabaseStatus();
+        SetStatus(ConversationMessageSearchStatusFormatter.CreateNoSearchDatabaseStatus());
     }
 
     private async Task RefreshVisibleResultsAsync(
@@ -349,7 +576,7 @@ public partial class GroupMessageSearchViewModel : ViewModelBase
             catch (Exception ex)
             {
                 if (_versionTracker.IsCurrentVisibleResultsRefresh(version, SelectedGroup, selectedGroup))
-                    StatusText = $"加载会话搜索结果失败: {ex.Message}";
+                    SetStatus($"加载会话搜索结果失败: {ex.Message}", isError: true);
 
                 return;
             }
@@ -383,13 +610,11 @@ public partial class GroupMessageSearchViewModel : ViewModelBase
 
         ApplyVisibleResults(enrichedResults);
         _lastVisibleResultCount = _results.Count;
-        OnPropertyChanged(nameof(ShowSearchOverlay));
-        OnPropertyChanged(nameof(ShowInlineSearchProgress));
     }
 
     private void UpdateStatusText()
     {
-        StatusText = ConversationMessageSearchStatusFormatter.CreateSearchSummary(
+        SetStatus(ConversationMessageSearchStatusFormatter.CreateSearchSummary(
             _resultStore.DiscoveryResultCount,
             _searchSession.TotalMatchCount,
             _groups.Count,
@@ -398,8 +623,9 @@ public partial class GroupMessageSearchViewModel : ViewModelBase
             _resultStore.IsDiscoveryResultLimitReached ||
                 SelectedGroup is { } selectedGroup &&
                 _resultStore.HasReachedConversationResultLimit(selectedGroup),
-            _searchSession.DatabaseKind);
+            _searchSession.DatabaseKind));
         OnPropertyChanged(nameof(CanLoadMore));
+        OnPropertyChanged(nameof(NoResultsHintText));
     }
 
     private async Task SetSelectedGroupAndRefreshAsync(AvaGroupMessageSearchGroup? selectedGroup)
@@ -446,8 +672,6 @@ public partial class GroupMessageSearchViewModel : ViewModelBase
         _results.Clear();
         _lastVisibleResultCount = 0;
         _visibleGroupKey = visibleGroupKey;
-        OnPropertyChanged(nameof(ShowSearchOverlay));
-        OnPropertyChanged(nameof(ShowInlineSearchProgress));
     }
 
     private void ApplyVisibleResults(IReadOnlyList<AvaGroupMessageSearchResult> results)

@@ -145,6 +145,7 @@ public class ConfigService
                         InfoDbPath = CreatePortablePath(config.PCQQ.InfoDbPath, configDirectory),
                         InfoDbKey = config.PCQQ.InfoDbKey,
                         DataPath = CreatePortablePath(config.PCQQ.DataPath, configDirectory),
+                        SelfUin = config.PCQQ.SelfUin,
                     },
             },
             DatabasePlatformType.AndroidQQNT => new DatabaseConfig
@@ -170,6 +171,7 @@ public class ConfigService
                         ProfileInfoDbPath = CreatePortablePath(config.AndroidQQNT.ProfileInfoDbPath, configDirectory),
                         ProfileInfoDbPassword = config.AndroidQQNT.ProfileInfoDbPassword,
                         CipherHmacAlgorithm = config.AndroidQQNT.CipherHmacAlgorithm,
+                        SelfUin = config.AndroidQQNT.SelfUin,
                     },
             },
             DatabasePlatformType.AndroidMobileQQ => new DatabaseConfig
@@ -194,6 +196,7 @@ public class ConfigService
                     {
                         DatabasePath = CreatePortablePath(config.Icalingua.DatabasePath, configDirectory),
                         DataPath = CreatePortablePath(config.Icalingua.DataPath, configDirectory),
+                        SelfUin = config.Icalingua.SelfUin,
                     },
             },
             DatabasePlatformType.WeCom => new DatabaseConfig
@@ -227,6 +230,7 @@ public class ConfigService
                         ProfileInfoDbPath = CreatePortablePath(config.QQNT.ProfileInfoDbPath, configDirectory),
                         ProfileInfoDbPassword = config.QQNT.ProfileInfoDbPassword,
                         CipherHmacAlgorithm = config.QQNT.CipherHmacAlgorithm,
+                        SelfUin = config.QQNT.SelfUin,
                     },
             },
         };

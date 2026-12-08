@@ -9,6 +9,9 @@ public partial class MainViewModel : ViewModelBase
     public ViewModelToken ViewModelToken { get; } = new();
 
     public const int MessageTabIndex = 0;
+    public const int DatabaseTabIndex = 1;
+    public const int SearchTabIndex = 2;
+    public const int SettingsTabIndex = 3;
 
     public event EventHandler<int>? TabNavigationRequested;
 

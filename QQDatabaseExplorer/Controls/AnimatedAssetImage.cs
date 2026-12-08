@@ -24,6 +24,7 @@ public class AnimatedAssetImage : ContentControl
 
     private static readonly ConcurrentDictionary<string, Lazy<Bitmap?>> StaticBitmapCache = new();
     private static readonly ConcurrentDictionary<string, Lazy<ApngAnimation?>> ApngCache = new();
+    private int _loadVersion;
     private GifStreamSource? _gifSource;
     private Stream? _gifStream;
     private CancellationTokenSource? _animationCancellationTokenSource;
@@ -90,13 +91,32 @@ public class AnimatedAssetImage : ContentControl
                 return;
             }
 
-            if (IsApngAsset(SourcePath) && GetApngAnimation(SourcePath) is { } animation)
+            // 第一次用到的图片在后台线程解码, 解码好的直接显示. 打开会话时一页里常有几十个表情,
+            // 在 UI 线程逐个解码会让界面卡住
+            // 有些表情的 apng 目录里其实是普通的静态 PNG (例如 74 太阳, 没有 acTL), 解不出动画时按静态图显示
+            if (IsApngAsset(SourcePath))
             {
-                Content = CreateApngImage(animation);
+                if (TryGetLoaded(ApngCache, SourcePath, out var animation))
+                {
+                    if (animation is not null)
+                        Content = CreateApngImage(animation);
+                    else if (TryGetLoaded(StaticBitmapCache, SourcePath, out _))
+                        Content = CreateStaticImage(SourcePath);
+                    return;
+                }
+
+                _ = LoadInBackgroundAsync(SourcePath, static path =>
+                    GetApngAnimation(path) is not null || GetStaticBitmap(path) is not null);
                 return;
             }
 
-            Content = CreateStaticImage(SourcePath);
+            if (TryGetLoaded(StaticBitmapCache, SourcePath, out _))
+            {
+                Content = CreateStaticImage(SourcePath);
+                return;
+            }
+
+            _ = LoadInBackgroundAsync(SourcePath, static path => GetStaticBitmap(path) is not null);
         }
         catch
         {
@@ -189,6 +209,30 @@ public class AnimatedAssetImage : ContentControl
         _animationCancellationTokenSource?.Cancel();
         _animationCancellationTokenSource?.Dispose();
         _animationCancellationTokenSource = null;
+    }
+
+    private static bool TryGetLoaded<T>(ConcurrentDictionary<string, Lazy<T?>> cache, string path, out T? value)
+        where T : class
+    {
+        if (cache.TryGetValue(path, out var lazy) && lazy.IsValueCreated)
+        {
+            value = lazy.Value;
+            return true;
+        }
+
+        value = null;
+        return false;
+    }
+
+    private async Task LoadInBackgroundAsync(string path, Func<string, bool> load)
+    {
+        var version = ++_loadVersion;
+        var ok = await Task.Run(() => load(path));
+        // 解码期间控件可能已经移出界面或换了图片
+        if (!ok || version != _loadVersion || !_isAttached || SourcePath != path)
+            return;
+
+        RenderSource();
     }
 
     private static Bitmap? GetStaticBitmap(string sourcePath)

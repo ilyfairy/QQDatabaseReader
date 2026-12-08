@@ -1,0 +1,223 @@
+<Styles
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:QQDatabaseExplorer.Controls"
+    xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia">
+    <!--  消息页: 会话行和消息行 (气泡, 发送人行, 引用, 表情回应, 日期标签)  -->
+
+    <!--  ===== 会话列表 =====  -->
+    <!--
+        会话行是 m3:ListItem. 窗口底色是 SurfaceContainer, 行平时透明; 选中色, 状态层和各状态的圆角弹簧变形
+        都用库的默认值 (Comp.ListItem.*Shape). 在样式里另设 Shapes 实测每次切换会话 UI 线程多卡 60-90 ms
+    -->
+    <Style Selector="m3|ListItem.conversation">
+        <Setter Property="ContainerColor" Value="Transparent" />
+        <Setter Property="Margin" Value="0,0,0,2" />
+    </Style>
+    <Style Selector="m3|ListItem.conversation.multi">
+        <Setter Property="ContainerColor" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerHighest}}" />
+    </Style>
+    <!--  标题和预览的颜色, 字号继承 ListItem 各槽 (选中时跟着换色), 这里只限制成一行  -->
+    <Style Selector="TextBlock.conversation-title, TextBlock.conversation-preview">
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Setter Property="TextWrapping" Value="NoWrap" />
+    </Style>
+    <Style Selector="TextBlock.conversation-time">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography LabelSmall}" />
+    </Style>
+    <!--  消息顶栏的切换按钮: 未选中时去掉填充主题的底色, 和旁边的标准图标按钮一致; 选中时用主题的 Primary 实心  -->
+    <Style Selector="m3|IconToggleButton.header-toggle:not(:checked)">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+    </Style>
+
+    <!--  会话被选入批量导出时替换头像的对勾  -->
+    <Style Selector="Border.conversation-check">
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Full}" />
+        <Setter Property="Background" Value="{StaticResource M3.Primary}" />
+        <Setter Property="TextElement.Foreground" Value="{StaticResource M3.OnPrimary}" />
+    </Style>
+
+    <!--  ===== 消息行 =====  -->
+    <Style Selector="Border.date-chip">
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="Padding" Value="12,4" />
+        <Setter Property="Margin" Value="0,18,0,6" />
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Full}" />
+        <Setter Property="Background" Value="{StaticResource M3.SurfaceContainer}" />
+    </Style>
+    <!--  浮在消息上的日期: 位置固定在顶部, 带一点阴影和消息分开  -->
+    <Style Selector="Border.date-chip.sticky">
+        <Setter Property="Margin" Value="0,8,0,0" />
+        <Setter Property="BoxShadow" Value="0 1 3 0 #26000000" />
+    </Style>
+    <Style Selector="Border.date-chip > TextBlock">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography LabelMedium}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+    </Style>
+
+    <!--
+        跳转和选中的高亮块左右各伸出 8; 上下只伸出 1, 是同组连续消息间距 (2) 的一半:
+        伸出更多会盖到上下相邻的气泡上, 相邻的两条都选中时两块正好接上
+    -->
+    <Style Selector="Border.jump-highlight">
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Large}" />
+        <Setter Property="Margin" Value="-8,-1" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Setter Property="Opacity" Value="0" />
+        <Setter Property="Background" Value="{StaticResource M3.TertiaryContainer}" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.20" />
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Border.jump-highlight.active">
+        <Setter Property="Opacity" Value="0.7" />
+    </Style>
+    <Style Selector="Border.selection-highlight">
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Large}" />
+        <Setter Property="Margin" Value="-8,-1" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Setter Property="Background" Value="{StaticResource M3.SecondaryContainer}" />
+    </Style>
+
+    <!--  系统提示: 灰色居中文字, 人名用 primary 色  -->
+    <Style Selector="Border.system-hint">
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="Padding" Value="12,4" />
+        <Setter Property="Margin" Value="48,0" />
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Full}" />
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.system-hint TextBlock">
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography LabelMedium}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+    </Style>
+    <Style Selector="Border.system-hint TextBlock.person">
+        <Setter Property="Foreground" Value="{StaticResource M3.Primary}" />
+    </Style>
+    <Style Selector="Border.system-hint controls|MessageSelectableTextBlock">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography LabelMedium}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+    </Style>
+
+    <Style Selector="TextBlock.sender-name">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography LabelMedium}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="TextBlock.message-time">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography LabelSmall}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.Outline}" />
+        <Setter Property="VerticalAlignment" Value="Bottom" />
+        <Setter Property="Margin" Value="8,0,8,4" />
+    </Style>
+    <Style Selector="TextBlock.message-time">
+        <Setter Property="Opacity" Value="0" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.15" />
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="TextBlock.message-time.visible">
+        <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="Border.recalled-chip">
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Full}" />
+        <Setter Property="Padding" Value="8,1" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Background" Value="{StaticResource M3.ErrorContainer}" />
+    </Style>
+    <Style Selector="Border.recalled-chip > TextBlock">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography LabelSmall}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnErrorContainer}" />
+    </Style>
+
+    <!--  气泡: 别人的用中性容器色, 自己的用 PrimaryContainer  -->
+    <Style Selector="Border.bubble">
+        <Setter Property="ClipToBounds" Value="True" />
+        <Setter Property="Background" Value="{StaticResource M3.SurfaceContainerHigh}" />
+        <Setter Property="TextElement.Foreground" Value="{StaticResource M3.OnSurface}" />
+    </Style>
+    <Style Selector="Border.bubble.own">
+        <Setter Property="Background" Value="{StaticResource M3.PrimaryContainer}" />
+        <Setter Property="TextElement.Foreground" Value="{StaticResource M3.OnPrimaryContainer}" />
+    </Style>
+    <!--  撤回的消息保留气泡, 但加上 error 色描边  -->
+    <Style Selector="Border.bubble.recalled">
+        <Setter Property="BorderThickness" Value="1.5" />
+        <Setter Property="BorderBrush" Value="{StaticResource M3.Error}" />
+    </Style>
+    <!--  只有一张卡片 (文件, 合并转发, 名片, 小程序) 的消息直接显示卡片, 不套气泡  -->
+    <Style Selector="Border.bubble.card-only">
+        <Setter Property="Background" Value="Transparent" />
+        <!--  卡片和图片自己有圆角, 不按气泡的圆角裁剪, 否则它们的描边在角上会被裁掉  -->
+        <Setter Property="ClipToBounds" Value="False" />
+    </Style>
+    <Style Selector="Border.bubble controls|MessageSelectableTextBlock.message-text">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography BodyLarge}" />
+    </Style>
+
+    <!--  被回复消息的引用, 在气泡顶部  -->
+    <Style Selector="Panel.quote">
+        <Setter Property="Margin" Value="8,8,8,0" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <!--
+        引用块底色: 气泡文字颜色叠 7% (悬停 12%), 和 KawaiiBot 网页一样, 总比气泡深一点 (深色下浅一点),
+        在别人和自己的气泡上都成立. 原来用半透明的 SurfaceBright, 浅色下发白
+    -->
+    <Style Selector="Panel.quote > Border.quote-background">
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Medium}" />
+        <Setter Property="Background" Value="{StaticResource M3.OnSurface}" />
+        <Setter Property="Opacity" Value="0.07" />
+    </Style>
+    <Style Selector="Border.bubble.own Panel.quote > Border.quote-background">
+        <Setter Property="Background" Value="{StaticResource M3.OnPrimaryContainer}" />
+    </Style>
+    <Style Selector="Panel.quote:pointerover > Border.quote-background">
+        <Setter Property="Opacity" Value="0.12" />
+    </Style>
+    <Style Selector="Panel.quote > Border.quote-bar">
+        <Setter Property="Width" Value="3" />
+        <Setter Property="Margin" Value="0,8" />
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Full}" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="Background" Value="{StaticResource M3.Primary}" />
+    </Style>
+    <Style Selector="Panel.quote TextBlock.quote-name">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography LabelMedium}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.Primary}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="Panel.quote TextBlock.quote-source">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography LabelSmall}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="Panel.quote TextBlock.quote-text">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography BodyMedium}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="MaxLines" Value="3" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+
+    <!--  气泡下方的表情回应, 和气泡边缘稍微重叠  -->
+    <Style Selector="Border.reaction">
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Full}" />
+        <Setter Property="Padding" Value="7,2,8,2" />
+        <Setter Property="MinHeight" Value="24" />
+        <Setter Property="Background" Value="{StaticResource M3.SurfaceContainerHighest}" />
+        <Setter Property="BorderBrush" Value="{StaticResource M3.Surface}" />
+        <Setter Property="BorderThickness" Value="2" />
+    </Style>
+    <Style Selector="Border.reaction TextBlock">
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography LabelMedium}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurface}" />
+    </Style>
+</Styles>

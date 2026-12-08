@@ -34,6 +34,7 @@ internal static class WeComMessagePayload
         }
     }
 
+    /// <summary>本人: 原始 sender_id 是当前账号的用户编号 (SenderId 存的是映射后的 32 位编号, 不能拿来比较); 系统消息不算</summary>
     public static MessageRecord ToMessageRecord(WeComMessage message, AvaQQGroup conversation, WeComMessageReader reader) => new(
         message.RowId,
         message.RowId,
@@ -53,7 +54,10 @@ internal static class WeComMessagePayload
         null,
         null,
         0,
-        reader.SenderKey(message.SenderId));
+        reader.SenderKey(message.SenderId))
+    {
+        IsOwn = !message.IsSystem && message.SenderId != 0 && message.SenderId == reader.CurrentUserId,
+    };
 
     /// <summary>消息内筛选用的文字：正文、@成员、文件名、卡片和聊天记录内容。</summary>
     public static string CreateSearchText(WeComMessage message)

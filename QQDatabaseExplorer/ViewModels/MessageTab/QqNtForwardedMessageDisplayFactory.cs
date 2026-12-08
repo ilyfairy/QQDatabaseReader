@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using QQDatabaseExplorer.Controls;
 using QQDatabaseExplorer.Models;
+using QQDatabaseExplorer.Services;
 using QQDatabaseReader;
 using QQDatabaseReader.Database;
 
@@ -12,13 +13,16 @@ internal sealed class QqNtForwardedMessageDisplayFactory
 {
     private readonly QqNtMessageMediaResolver _mediaResolver;
     private readonly Func<bool> _highlightMentions;
+    private readonly Func<QQNtSelfIdentity> _getSelf;
 
     public QqNtForwardedMessageDisplayFactory(
         QqNtMessageMediaResolver mediaResolver,
-        Func<bool> highlightMentions)
+        Func<bool> highlightMentions,
+        Func<QQNtSelfIdentity>? getSelf = null)
     {
         _mediaResolver = mediaResolver;
         _highlightMentions = highlightMentions;
+        _getSelf = getSelf ?? (static () => default);
     }
 
     public IReadOnlyList<AvaQQMessage> CreateForwardedMessages(
@@ -51,15 +55,17 @@ internal sealed class QqNtForwardedMessageDisplayFactory
             return [];
 
         var senderNames = CreateForwardedSenderNames(messages);
+        var self = _getSelf();
         return messages
-            .Select(message => CreateForwardedMessage(message, senderNames, mediaContext))
+            .Select(message => CreateForwardedMessage(message, senderNames, mediaContext, self))
             .ToArray();
     }
 
     private AvaQQMessage CreateForwardedMessage(
         QQForwardedMessage message,
         IReadOnlyDictionary<uint, string> senderNames,
-        LocalMediaContext mediaContext)
+        LocalMediaContext mediaContext,
+        QQNtSelfIdentity self)
     {
         var segments = QqNtMessageSegmentFactory.CreateMessageSegments(message, CreateForwardedMessageCard);
         _mediaResolver.ResolveMessageMediaPaths(segments, message, mediaContext);
@@ -77,6 +83,8 @@ internal sealed class QqNtForwardedMessageDisplayFactory
             MessageRandom = 0,
             Name = senderName,
             SenderId = message.SenderId,
+            // 合并转发里的消息有的只带 uid, 有的只带 QQ 号, 对上哪个都算本人
+            IsOwnMessage = self.IsForwardedSender(message.SenderUid, message.SenderId),
             CachedAvatarUrl = message.AvatarUrl,
             MessageTime = message.MessageTime,
             Segments = segments,

@@ -22,5 +22,13 @@ export default defineConfigWithVueTs(
 
   ...pluginOxlint.buildFromOxlintConfigFile('.oxlintrc.json'),
 
+  {
+    name: 'app/m3e-slots',
+    rules: {
+      // m3e 是 Web Components, 子元素用原生 slot 属性放进它们的插槽, 不是 Vue 2 的旧插槽语法
+      'vue/no-deprecated-slot-attribute': ['error', { ignoreParents: ['/^m3e-/'] }],
+    },
+  },
+
   skipFormatting,
 )

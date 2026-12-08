@@ -20,8 +20,8 @@ internal sealed class NtMessageFilterOptionSource(QQDatabaseService databaseServ
     {
         try
         {
-            return databaseService.QQNtDatabaseQueryGate.Run(() =>
-                LoadNtMessageDateFilterOptions(conversation));
+            // 筛选面板已经在查询门内加载选项
+            return LoadNtMessageDateFilterOptions(conversation);
         }
         catch
         {
@@ -104,18 +104,17 @@ internal sealed class NtMessageFilterOptionSource(QQDatabaseService databaseServ
 
         try
         {
-            var candidates = databaseService.QQNtDatabaseQueryGate.Run(() =>
-                groupInfoDatabase.DbContext.GroupMembers
-                    .Where(member => member.GroupId == groupId)
-                    .Where(member => member.Uin != 0)
-                    .Select(member => new
-                    {
-                        member.Uin,
-                        member.NtUid,
-                        member.MemberName,
-                        member.NickName,
-                    })
-                    .ToList())
+            var candidates = groupInfoDatabase.DbContext.GroupMembers
+                .Where(member => member.GroupId == groupId)
+                .Where(member => member.Uin != 0)
+                .Select(member => new
+                {
+                    member.Uin,
+                    member.NtUid,
+                    member.MemberName,
+                    member.NickName,
+                })
+                .ToList()
                 .Select(member => new MessageSenderFilterOption(
                     member.Uin,
                     MessageFilterOptionText.FirstNonEmpty(member.MemberName, member.NickName, member.Uin.ToString()),

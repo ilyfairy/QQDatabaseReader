@@ -1,35 +1,119 @@
-<Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:vm="using:QQDatabaseExplorer.ViewModels"
-        mc:Ignorable="d"
-        Width="400"
-        Height="300"
-        x:Class="QQDatabaseExplorer.QQDebuggerWindow"
-        Title="获取 QQNT 密钥"
-        x:DataType="vm:QQDebuggerWindowViewModel"
-        WindowStartupLocation="CenterOwner">
+<Window
+    x:Class="QQDatabaseExplorer.QQDebuggerWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:QQDatabaseExplorer.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vm="using:QQDatabaseExplorer.ViewModels"
+    Title="获取 QQNT 密钥"
+    Width="560"
+    d:DesignHeight="420"
+    d:DesignWidth="560"
+    x:DataType="vm:QQDebuggerWindowViewModel"
+    CanResize="False"
+    Classes="m3-window"
+    SizeToContent="Height"
+    WindowStartupLocation="CenterOwner"
+    mc:Ignorable="d">
 
-    <Border Padding="8">
-        <Grid RowDefinitions="Auto *">
-            <StackPanel Grid.Row="0" Orientation="Vertical" Spacing="8">
-                <DockPanel>
-                    <TextBlock Text="QQ文件路径: " VerticalAlignment="Center" />
-                    <TextBox Text="{Binding QQFilePath}" />
-                </DockPanel>
-                <DockPanel>
-                    <TextBlock Text="数据库Key: " VerticalAlignment="Center" />
-                    <TextBox Text="{Binding Key}" IsReadOnly="True" />
-                </DockPanel>
-                <CheckBox Content="获取到密钥后自动关闭这个 QQ" IsChecked="{Binding KillQQAfterKeyFound}"
-                          ToolTip.Tip="只结束这次被调试启动的 QQ (含它的子进程), 获取失败时不关闭" />
-            </StackPanel>
-            <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="12"
-                        HorizontalAlignment="Right" VerticalAlignment="Bottom">
-                <Button Content="开始获取" Command="{Binding StartDebugCommand}" />
-                <Button Content="关闭" Command="{Binding CloseCommand}" />
-            </StackPanel>
+    <!--  Root 同时承载本窗口内的消息框  -->
+    <Panel x:Name="Root">
+        <Grid RowDefinitions="48,Auto">
+            <!--  ===== 标题栏 =====  -->
+            <Border Background="Transparent" WindowDecorationProperties.ElementRole="TitleBar" />
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Classes="window-title-group">
+                    <m3:MaterialSymbol
+                        Width="20"
+                        Height="20"
+                        VerticalAlignment="Center"
+                        Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Primary}}"
+                        Symbol="Key" />
+                    <TextBlock Classes="window-title" Text="{Binding $parent[Window].Title}" />
+                </StackPanel>
+                <controls:CaptionButtons
+                    Grid.Column="1"
+                    CanMaximize="False"
+                    CanMinimize="False" />
+            </Grid>
+
+            <!--  ===== 内容 =====  -->
+            <Border Grid.Row="1" Classes="tool-pane">
+                <StackPanel Spacing="16">
+                    <TextBox
+                        Classes="field"
+                        PlaceholderText="QQ.exe 的完整路径"
+                        Text="{Binding QQFilePath}"
+                        Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                        m3:MaterialTextField.Label="QQ 程序路径">
+                        <m3:MaterialTextField.TrailingIcon>
+                            <m3:IconButton
+                                Classes="xsmall"
+                                Click="BrowseQQ_Click"
+                                Symbol="FolderOpen"
+                                ToolTip.Tip="选择 QQ.exe" />
+                        </m3:MaterialTextField.TrailingIcon>
+                    </TextBox>
+
+                    <TextBox
+                        x:Name="KeyBox"
+                        Classes="field"
+                        FontFamily="{DynamicResource MonospaceFontFamily}"
+                        IsReadOnly="True"
+                        PlaceholderText="登录后显示在这里"
+                        Text="{Binding Key}"
+                        Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                        m3:MaterialTextField.Label="数据库密钥">
+                        <m3:MaterialTextField.TrailingIcon>
+                            <m3:IconButton
+                                Classes="xsmall"
+                                Click="CopyKey_Click"
+                                IsEnabled="{Binding Key, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                Symbol="ContentCopy"
+                                ToolTip.Tip="复制密钥" />
+                        </m3:MaterialTextField.TrailingIcon>
+                    </TextBox>
+
+                    <CheckBox Margin="4,0,0,0" IsChecked="{Binding KillQQAfterKeyFound}">
+                        <StackPanel Margin="4,0,0,0" Spacing="2">
+                            <TextBlock Classes="body" Text="获取到密钥后自动关闭这个 QQ" />
+                            <TextBlock
+                                Classes="sub"
+                                Text="只结束这次被调试启动的 QQ (含它的子进程), 获取失败时不关闭"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </CheckBox>
+
+                    <Grid Margin="0,8,0,0" ColumnDefinitions="*,Auto">
+                        <StackPanel
+                            VerticalAlignment="Center"
+                            IsVisible="{Binding StartDebugCommand.IsRunning}"
+                            Orientation="Horizontal"
+                            Spacing="10">
+                            <m3:LoadingIndicator Width="32" Height="32" />
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                Classes="sub"
+                                Text="等待登录 QQ" />
+                        </StackPanel>
+                        <StackPanel
+                            Grid.Column="1"
+                            Orientation="Horizontal"
+                            Spacing="8">
+                            <Button
+                                Command="{Binding CloseCommand}"
+                                Content="关闭"
+                                Theme="{StaticResource MaterialTextButtonTheme}" />
+                            <Button
+                                Command="{Binding StartDebugCommand}"
+                                Content="开始获取"
+                                m3:MaterialButton.Icon="{m3:Symbol PlayArrow}" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
         </Grid>
-    </Border>
+    </Panel>
 </Window>

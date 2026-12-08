@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MaterialSymbols;
 using QQDatabaseReader;
 using QQDatabaseReader.Archives;
 using QQDatabaseExplorer.Models;
@@ -126,6 +128,13 @@ public partial class OpenDatabaseDialogViewModel : ViewModelBase
     [ObservableProperty]
     public partial string Rand { get; set; } = string.Empty;
 
+    /// <summary>
+    /// 本人 QQ 号 (QQNT, 安卓 QQNT, PCQQ, Icalingua), 可选: 自动识别不出自己发的消息时填.
+    /// 旧版安卓 QQ 用 <see cref="AndroidMobileQQSelfUin"/>
+    /// </summary>
+    [ObservableProperty]
+    public partial string SelfUin { get; set; } = string.Empty;
+
     public bool IsQQNT => PlatformType is DatabasePlatformType.QQNT;
 
     public bool IsAndroidQQNT => PlatformType is DatabasePlatformType.AndroidQQNT;
@@ -142,19 +151,38 @@ public partial class OpenDatabaseDialogViewModel : ViewModelBase
 
     public bool CanFindDatabaseKey => PlatformType is DatabasePlatformType.QQNT or DatabasePlatformType.PCQQ;
 
-    public string NtDataPathLabel => IsAndroidQQNT ? "MobileQQ:" : "nt_data:";
+    /// <summary>可以填 <see cref="SelfUin"/> 的平台 (旧版安卓 QQ 有自己的必填账号框)</summary>
+    public bool HasOptionalSelfUin => PlatformType is not (DatabasePlatformType.AndroidMobileQQ or DatabasePlatformType.WeCom);
 
-    public string NtDataPathToolTip => IsAndroidQQNT
-        ? "MobileQQ 目录，用于读取本地媒体文件"
-        : "nt_data 目录，用于读取本地图片和图片表情";
-
-    public string NtUidToolTip =>
-        "nt_uid 在 /data/data/com.tencent.mobileqq/files/uid 中\n" +
-        "文件名格式类似 QQ号###u_xxx，### 后面的 u_xxx 就是 nt_uid";
+    public string NtKeySupportingText => IsAndroidQQNT
+        ? "填写 NtUid 和 Rand 后自动计算"
+        : "同一组数据库通常共用这个密钥";
 
     public string FindDatabaseKeyButtonText => IsPCQQ
-        ? "登录PCQQ自动获取Key"
-        : "登录QQ自动获取Key";
+        ? "登录 PCQQ 自动获取密钥"
+        : "登录 QQ 自动获取密钥";
+
+    /// <summary>编辑已打开的组 (<see cref="SetInitialConfig"/>), 而不是打开新的</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DialogTitle), nameof(ConfirmText))]
+    public partial bool IsEditMode { get; private set; }
+
+    public string DialogTitle => IsEditMode ? "编辑数据库" : "打开数据库";
+
+    public string ConfirmText => IsEditMode ? "保存" : "打开";
+
+    /// <summary>QQNT 附属数据库填了几个, 显示在折叠的分区标题下</summary>
+    public string NtExtraDatabaseSummary
+    {
+        get
+        {
+            var filled = new[] { NtGroupInfoDbPath, NtProfileInfoDbPath, NtGroupMessageFtsDbPath, NtBuddyMessageFtsDbPath }
+                .Count(static path => !string.IsNullOrWhiteSpace(path));
+            return filled == 0
+                ? "资料库和搜索库, 选择 nt_msg.db 时自动填写"
+                : $"资料库和搜索库, 已填写 {filled} 个";
+        }
+    }
 
     public Dictionary<QQNtHmacAlgorithm, string> HmacAlgorithms { get; } = new()
     {
@@ -162,19 +190,7 @@ public partial class OpenDatabaseDialogViewModel : ViewModelBase
         { QQNtHmacAlgorithm.HmacSha512, "HMAC_SHA512" },
     };
 
-    public string HmacAlgorithmToolTip =>
-        "SQLCipher 的 HMAC 算法, 这一组数据库共用. 选择 nt_msg.db 时会按数据库头部自动检测:\n" +
-        "新版 QQNT 在头部写明 HMAC_SHA1, 旧版 PC QQNT 头部没有写, 用的是 HMAC_SHA512";
-
-    public Dictionary<DatabasePlatformType, string> PlatformTypes { get; } = new()
-    {
-        { DatabasePlatformType.PCQQ, "PCQQ" },
-        { DatabasePlatformType.QQNT, "QQNT" },
-        { DatabasePlatformType.AndroidMobileQQ, "AndroidQQ" },
-        { DatabasePlatformType.AndroidQQNT, "AndroidQQNT" },
-        { DatabasePlatformType.Icalingua, "Icalingua" },
-        { DatabasePlatformType.WeCom, "企业微信" },
-    };
+    public IReadOnlyList<DatabasePlatformOption> PlatformOptions => DatabasePlatformOption.All;
 
     public ViewModelToken ViewModelToken { get; } = new();
 
@@ -247,6 +263,7 @@ public partial class OpenDatabaseDialogViewModel : ViewModelBase
 
     public void SetInitialConfig(DatabaseConfig config)
     {
+        IsEditMode = true;
         PlatformType = config.Type;
         switch (config.Type)
         {
@@ -256,6 +273,7 @@ public partial class OpenDatabaseDialogViewModel : ViewModelBase
                 PCQQInfoDbPath = pcqq.InfoDbPath ?? string.Empty;
                 PCQQInfoDbKey = pcqq.InfoDbKey ?? string.Empty;
                 PCQQDataPath = pcqq.DataPath ?? string.Empty;
+                SelfUin = pcqq.SelfUin ?? string.Empty;
                 break;
             case DatabasePlatformType.AndroidQQNT when config.AndroidQQNT is { } android:
                 SetQQNTFields(android);
@@ -274,6 +292,7 @@ public partial class OpenDatabaseDialogViewModel : ViewModelBase
             case DatabasePlatformType.Icalingua when config.Icalingua is { } icalingua:
                 IcalinguaDatabasePath = icalingua.DatabasePath ?? string.Empty;
                 IcalinguaDataPath = icalingua.DataPath ?? string.Empty;
+                SelfUin = icalingua.SelfUin ?? string.Empty;
                 break;
             case DatabasePlatformType.WeCom when config.WeCom is { } weCom:
                 WeComMessageDbPath = weCom.MessageDbPath ?? string.Empty;
@@ -347,11 +366,19 @@ public partial class OpenDatabaseDialogViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsIcalingua));
         OnPropertyChanged(nameof(IsWeCom));
         OnPropertyChanged(nameof(CanFindDatabaseKey));
-        OnPropertyChanged(nameof(NtDataPathLabel));
-        OnPropertyChanged(nameof(NtDataPathToolTip));
+        OnPropertyChanged(nameof(HasOptionalSelfUin));
+        OnPropertyChanged(nameof(NtKeySupportingText));
         OnPropertyChanged(nameof(FindDatabaseKeyButtonText));
         DetectHmacAlgorithm(NtMessageDbPath);
     }
+
+    partial void OnNtGroupInfoDbPathChanged(string value) => OnPropertyChanged(nameof(NtExtraDatabaseSummary));
+
+    partial void OnNtProfileInfoDbPathChanged(string value) => OnPropertyChanged(nameof(NtExtraDatabaseSummary));
+
+    partial void OnNtGroupMessageFtsDbPathChanged(string value) => OnPropertyChanged(nameof(NtExtraDatabaseSummary));
+
+    partial void OnNtBuddyMessageFtsDbPathChanged(string value) => OnPropertyChanged(nameof(NtExtraDatabaseSummary));
 
     partial void OnNtMessageDbPathChanged(string value)
     {
@@ -848,6 +875,7 @@ public partial class OpenDatabaseDialogViewModel : ViewModelBase
             : string.Empty;
         // 设置路径时已经自动检测过, 这里以保存的配置为准; 旧配置没有这一项时按 HMAC_SHA1
         CipherHmacAlgorithm = config.CipherHmacAlgorithm ?? QQNtHmacAlgorithm.HmacSha1;
+        SelfUin = config.SelfUin ?? string.Empty;
     }
 
     private DatabaseConfig CreatePCQQConfig()
@@ -862,6 +890,7 @@ public partial class OpenDatabaseDialogViewModel : ViewModelBase
                 InfoDbPath = EmptyToNull(PCQQInfoDbPath),
                 InfoDbKey = EmptyToNull(PCQQInfoDbKey),
                 DataPath = EmptyToNull(PCQQDataPath),
+                SelfUin = EmptyToNull(SelfUin.Trim()),
             },
         };
     }
@@ -897,6 +926,7 @@ public partial class OpenDatabaseDialogViewModel : ViewModelBase
             ProfileInfoDbPath = EmptyToNull(NtProfileInfoDbPath),
             ProfileInfoDbPassword = EmptyToNull(ProfileInfoDbKey),
             CipherHmacAlgorithm = CipherHmacAlgorithm,
+            SelfUin = EmptyToNull(SelfUin.Trim()),
         };
 
         if (!IsAndroidQQNT)
@@ -927,6 +957,7 @@ public partial class OpenDatabaseDialogViewModel : ViewModelBase
                 ProfileInfoDbPath = config.ProfileInfoDbPath,
                 ProfileInfoDbPassword = config.ProfileInfoDbPassword,
                 CipherHmacAlgorithm = config.CipherHmacAlgorithm,
+                SelfUin = config.SelfUin,
                 NtUid = EmptyToNull(NtUid),
                 Rand = EmptyToNull(Rand),
             },
@@ -942,7 +973,24 @@ public partial class OpenDatabaseDialogViewModel : ViewModelBase
             {
                 DatabasePath = EmptyToNull(IcalinguaDatabasePath),
                 DataPath = EmptyToNull(IcalinguaDataPath),
+                SelfUin = EmptyToNull(SelfUin.Trim()),
             },
         };
     }
+}
+
+/// <summary>数据库平台及其显示方式 (菜单, 平台选择框, 入口卡片)</summary>
+public sealed record DatabasePlatformOption(DatabasePlatformType Type, string Name, MaterialSymbolCodepoint Icon, string Description)
+{
+    public static IReadOnlyList<DatabasePlatformOption> All { get; } =
+    [
+        new(DatabasePlatformType.QQNT, "QQNT", MaterialSymbolCodepoint.DesktopWindows, "Windows QQ 的 nt_msg.db"),
+        new(DatabasePlatformType.AndroidQQNT, "安卓 QQNT", MaterialSymbolCodepoint.Smartphone, "新版安卓 QQ 的 nt_msg.db"),
+        new(DatabasePlatformType.AndroidMobileQQ, "旧版安卓 QQ", MaterialSymbolCodepoint.PhoneAndroid, "com.tencent.mobileqq 数据目录"),
+        new(DatabasePlatformType.PCQQ, "PCQQ", MaterialSymbolCodepoint.Computer, "旧版电脑 QQ 的 Msg3.0.db"),
+        new(DatabasePlatformType.Icalingua, "Icalingua", MaterialSymbolCodepoint.Terminal, "eqq*.db"),
+        new(DatabasePlatformType.WeCom, "企业微信", MaterialSymbolCodepoint.Work, "Windows 企业微信的 message.db"),
+    ];
+
+    public static DatabasePlatformOption Get(DatabasePlatformType type) => All.First(option => option.Type == type);
 }

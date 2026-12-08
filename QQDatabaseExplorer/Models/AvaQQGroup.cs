@@ -111,6 +111,7 @@ public partial class AvaQQGroup : ObservableObject
     [ObservableProperty]
     public partial string? AvatarLocalPath { get; set; }
 
+    /// <summary>Short time of the latest message for the list: 23:02, 昨天, 周三, 7月5日, 2023/7/5</summary>
     public string LatestMessageTimeText
     {
         get
@@ -119,13 +120,56 @@ public partial class AvaQQGroup : ObservableObject
                 return string.Empty;
 
             var messageTime = DateTimeOffset.FromUnixTimeSeconds(LatestMessageTime).LocalDateTime;
-            var now = DateTime.Now;
-            if (messageTime.Date == now.Date)
+            var today = DateTime.Now.Date;
+            var days = (today - messageTime.Date).TotalDays;
+            if (days < 1)
                 return messageTime.ToString("HH:mm");
+            if (days < 2)
+                return "昨天";
+            if (days < 7)
+                return WeekdayNames[(int)messageTime.DayOfWeek];
 
-            return messageTime.Year == now.Year
-                ? messageTime.ToString("MM/dd HH:mm")
-                : messageTime.ToString("yyyy/MM/dd HH:mm");
+            return messageTime.Year == today.Year
+                ? $"{messageTime.Month}月{messageTime.Day}日"
+                : $"{messageTime.Year}/{messageTime.Month}/{messageTime.Day}";
+        }
+    }
+
+    /// <summary>最新一条消息的完整时间, 用于悬停提示</summary>
+    public string LatestMessageFullTimeText => LatestMessageTime <= 0
+        ? string.Empty
+        : DateTimeOffset.FromUnixTimeSeconds(LatestMessageTime).LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss");
+
+    private static readonly string[] WeekdayNames = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+
+    /// <summary>一对一聊天 (Icalingua 里 id 为正数的 room 是私聊)</summary>
+    public bool IsPrivateConversation => ConversationType switch
+    {
+        AvaConversationType.Private or AvaConversationType.PCQQPrivate or AvaConversationType.AndroidMobileQQPrivate or AvaConversationType.WeComPrivate => true,
+        AvaConversationType.Icalingua => IcalinguaRoomId > 0,
+        _ => false,
+    };
+
+    /// <summary>会话顶栏的第二行: 群号或对方号码</summary>
+    public string HeaderSubtitle
+    {
+        get
+        {
+            var number = ConversationType switch
+            {
+                AvaConversationType.Group or AvaConversationType.PCQQGroup => GroupId != 0 ? GroupId.ToString() : null,
+                AvaConversationType.Private or AvaConversationType.PCQQPrivate => PrivateUin != 0 ? PrivateUin.ToString() : PrivateUid,
+                AvaConversationType.AndroidMobileQQGroup or AvaConversationType.AndroidMobileQQPrivate => AndroidMobileQQPeerUin,
+                AvaConversationType.Icalingua => IcalinguaRoomId != 0 ? Math.Abs(IcalinguaRoomId).ToString() : null,
+                _ => null,
+            };
+            if (ConversationType is AvaConversationType.WeComGroup or AvaConversationType.WeComPrivate)
+                return IsPrivateConversation ? "企业微信单聊" : "企业微信群聊";
+
+            if (string.IsNullOrWhiteSpace(number))
+                return IsPrivateConversation ? "私聊" : "群聊";
+
+            return IsPrivateConversation ? $"QQ {number}" : $"群号 {number}";
         }
     }
 
@@ -140,6 +184,8 @@ public partial class AvaQQGroup : ObservableObject
 
     partial void OnGroupIdChanged(uint value)
     {
+        OnPropertyChanged(nameof(HeaderSubtitle));
+        OnPropertyChanged(nameof(IsPrivateConversation));
         OnPropertyChanged(nameof(DisplayName));
         OnPropertyChanged(nameof(ListDisplayName));
         OnPropertyChanged(nameof(AvatarUrl));
@@ -148,6 +194,8 @@ public partial class AvaQQGroup : ObservableObject
 
     partial void OnConversationTypeChanged(AvaConversationType value)
     {
+        OnPropertyChanged(nameof(HeaderSubtitle));
+        OnPropertyChanged(nameof(IsPrivateConversation));
         OnPropertyChanged(nameof(DisplayName));
         OnPropertyChanged(nameof(ListDisplayName));
         OnPropertyChanged(nameof(AvatarUrl));
@@ -161,6 +209,8 @@ public partial class AvaQQGroup : ObservableObject
 
     partial void OnPrivateUinChanged(uint value)
     {
+        OnPropertyChanged(nameof(HeaderSubtitle));
+        OnPropertyChanged(nameof(IsPrivateConversation));
         OnPropertyChanged(nameof(DisplayName));
         OnPropertyChanged(nameof(ListDisplayName));
         OnPropertyChanged(nameof(AvatarUrl));
@@ -168,6 +218,8 @@ public partial class AvaQQGroup : ObservableObject
 
     partial void OnPrivateUidChanged(string? value)
     {
+        OnPropertyChanged(nameof(HeaderSubtitle));
+        OnPropertyChanged(nameof(IsPrivateConversation));
         OnPropertyChanged(nameof(DisplayName));
         OnPropertyChanged(nameof(ListDisplayName));
     }
@@ -189,6 +241,8 @@ public partial class AvaQQGroup : ObservableObject
 
     partial void OnAndroidMobileQQPeerUinChanged(string? value)
     {
+        OnPropertyChanged(nameof(HeaderSubtitle));
+        OnPropertyChanged(nameof(IsPrivateConversation));
         OnPropertyChanged(nameof(DisplayName));
         OnPropertyChanged(nameof(ListDisplayName));
         OnPropertyChanged(nameof(AvatarUrl));
@@ -197,6 +251,8 @@ public partial class AvaQQGroup : ObservableObject
 
     partial void OnIcalinguaRoomIdChanged(long value)
     {
+        OnPropertyChanged(nameof(HeaderSubtitle));
+        OnPropertyChanged(nameof(IsPrivateConversation));
         OnPropertyChanged(nameof(DisplayName));
         OnPropertyChanged(nameof(ListDisplayName));
         OnPropertyChanged(nameof(AvatarUrl));
@@ -233,6 +289,7 @@ public partial class AvaQQGroup : ObservableObject
     partial void OnLatestMessageTimeChanged(int value)
     {
         OnPropertyChanged(nameof(LatestMessageTimeText));
+        OnPropertyChanged(nameof(LatestMessageFullTimeText));
     }
 }
 

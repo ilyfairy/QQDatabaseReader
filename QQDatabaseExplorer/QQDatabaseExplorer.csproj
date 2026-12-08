@@ -18,11 +18,10 @@
 
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
-    <PackageReference Include="Avalonia.Controls.DataGrid" Version="12.0.0" />
+    <PackageReference Include="Shirasagi0012.Material3Expressive.Avalonia" Version="0.2.1" />
+    <PackageReference Include="Shirasagi0012.MaterialTypography.Roboto" Version="0.0.3" />
     <PackageReference Include="Avalonia.Labs.Gif" Version="12.0.2" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
-    <PackageReference Include="Avalonia.Fonts.Inter" Version="$(AvaloniaVersion)" />
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
 
     <PackageReference Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.1">
       <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
@@ -30,15 +29,10 @@
     </PackageReference>
 
     <PackageReference Include="DrAbc.SilkSharp" Version="2.0.8" />
-    <PackageReference Include="Irihi.Ursa" Version="2.0.0" />
-    <PackageReference Include="Irihi.Ursa.Themes.Semi" Version="2.0.0" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.0" />
     <PackageReference Include="ObservableCollections" Version="3.3.4" />
-    <PackageReference Include="Semi.Avalonia" Version="12.0.1" />
-    <PackageReference Include="Semi.Avalonia.DataGrid" Version="12.0.0" />
-    <PackageReference Include="SkiaSharp" Version="3.119.3-preview.1.1" />
+    <PackageReference Include="SkiaSharp" Version="4.154.0" />
     <PackageReference Include="SoundFlow" Version="1.4.1" />
-    <PackageReference Include="Svg.Controls.Skia.Avalonia" Version="12.0.0.6" />
   </ItemGroup>
 
   <ItemGroup>

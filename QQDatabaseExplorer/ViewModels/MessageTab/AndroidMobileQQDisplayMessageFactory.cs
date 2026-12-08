@@ -51,6 +51,7 @@ internal sealed class AndroidMobileQQDisplayMessageFactory
             PeerUid = item.PeerUid,
             DisplayText = displayText,
             Segments = segments,
+            IsOwnMessage = item.IsOwn,
             Name = FirstNonEmpty(item.SendMemberName, item.SendNickName, item.SenderId == 0 ? null : item.SenderId.ToString()),
             MessageTime = item.MessageTime,
             SenderId = item.SenderId,

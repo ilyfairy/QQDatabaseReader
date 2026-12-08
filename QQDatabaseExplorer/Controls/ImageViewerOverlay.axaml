@@ -1,0 +1,68 @@
+<UserControl
+    x:Class="QQDatabaseExplorer.Controls.ImageViewerOverlay"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:QQDatabaseExplorer.Controls"
+    xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+    Focusable="True"
+    IsVisible="False">
+    <!--  全窗口图片查看器. 和看图软件一样始终是深色, 不管应用主题是什么  -->
+    <UserControl.Transitions>
+        <Transitions>
+            <DoubleTransition Property="Opacity" Duration="0:0:0.16" />
+        </Transitions>
+    </UserControl.Transitions>
+
+    <!--
+        整块按深色主题解析颜色: 按钮的图标, 悬停/按下状态层和波纹都由库按深色 token 计算.
+        原来只用样式把图标改成白色, 状态层仍是浅色主题的深灰, 在黑底上看不出悬停和点击效果
+    -->
+    <ThemeVariantScope RequestedThemeVariant="Dark">
+    <Panel Background="#F0101012">
+        <controls:ZoomableLocalImageViewer x:Name="Viewer" />
+
+        <!--  顶栏下垫渐变, 在明亮的图片上操作按钮也看得清  -->
+        <Grid
+            Height="64"
+            VerticalAlignment="Top"
+            ColumnDefinitions="*,Auto">
+            <Grid.Background>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                    <GradientStop Offset="0" Color="#99000000" />
+                    <GradientStop Offset="1" Color="#00000000" />
+                </LinearGradientBrush>
+            </Grid.Background>
+            <TextBlock
+                x:Name="FileNameText"
+                Margin="24,0,16,0"
+                VerticalAlignment="Center"
+                Foreground="#F2F2F2"
+                TextTrimming="CharacterEllipsis"
+                m3:MaterialText.Style="{m3:Typography TitleSmall}" />
+            <StackPanel
+                Grid.Column="1"
+                Margin="0,0,12,0"
+                VerticalAlignment="Center"
+                Orientation="Horizontal"
+                Spacing="4">
+                <m3:IconButton
+                    Click="ResetView_Click"
+                    Symbol="FitScreen"
+                    ToolTip.Tip="适应窗口" />
+                <m3:IconButton
+                    Click="CopyImage_Click"
+                    Symbol="ContentCopy"
+                    ToolTip.Tip="复制图片" />
+                <m3:IconButton
+                    Click="ShowInFolder_Click"
+                    Symbol="FolderOpen"
+                    ToolTip.Tip="在文件夹中显示" />
+                <m3:IconButton
+                    Click="Close_Click"
+                    Symbol="Close"
+                    ToolTip.Tip="关闭 (Esc)" />
+            </StackPanel>
+        </Grid>
+    </Panel>
+    </ThemeVariantScope>
+</UserControl>

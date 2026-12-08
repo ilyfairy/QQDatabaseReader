@@ -6,6 +6,27 @@ using QQDatabaseReader.Database;
 
 namespace QQDatabaseExplorer.Services;
 
+/// <summary>
+/// QQNT 库所属账号 (本人): nt_uid 和 QQ 号, 都可能不知道. 打开数据库时识别一次
+/// </summary>
+internal readonly record struct QQNtSelfIdentity(string? Uid, uint Uin)
+{
+    /// <summary>库里的消息: 知道 nt_uid 时只比较发送者 uid (40020), 否则比较发送者 QQ 号</summary>
+    public bool IsSender(string? senderUid, uint senderUin)
+    {
+        return !string.IsNullOrEmpty(Uid)
+            ? string.Equals(senderUid, Uid, StringComparison.Ordinal)
+            : Uin != 0 && senderUin == Uin;
+    }
+
+    /// <summary>合并转发里的消息: 有的只有 uid, 有的只有 QQ 号, 哪个对上都算</summary>
+    public bool IsForwardedSender(string? senderUid, uint senderUin)
+    {
+        return !string.IsNullOrEmpty(Uid) && string.Equals(senderUid, Uid, StringComparison.Ordinal) ||
+               Uin != 0 && senderUin == Uin;
+    }
+}
+
 internal sealed record QQNtDatabaseRuntimeGroup(
     QQGroupInfoReader? GroupInfoDatabase,
     QQProfileInfoReader? ProfileInfoDatabase,
@@ -20,6 +41,12 @@ internal sealed record QQNtDatabaseRuntimeGroup(
     string? AndroidRand)
 {
     public static QQNtDatabaseRuntimeGroup Empty { get; } = new(null, null, null, null, null, null, null, null, null, null, null);
+
+    /// <summary>本人, 打开消息库时识别 (见 PreparedDatabaseConfigLoader)</summary>
+    public QQNtSelfIdentity Self { get; init; }
+
+    /// <summary>配置里填的本人 QQ 号, 原样写回配置</summary>
+    public string? ConfiguredSelfUin { get; init; }
 
     public bool HasDatabases =>
         MessageDatabase is not null ||
@@ -63,7 +90,11 @@ internal sealed record QQNtDatabaseRuntimeGroup(
                 prepared.AndroidMobileQQPath,
                 prepared.AndroidChatPicPath,
                 prepared.AndroidNtUid,
-                prepared.AndroidRand);
+                prepared.AndroidRand)
+            {
+                Self = new QQNtSelfIdentity(prepared.SelfUid, prepared.SelfUin),
+                ConfiguredSelfUin = prepared.ConfiguredSelfUin,
+            };
     }
 
     public QQNtDatabaseRuntimeGroup WithGroupInfoDatabase(QQGroupInfoReader database)
@@ -134,6 +165,7 @@ internal sealed record QQNtDatabaseRuntimeGroup(
         {
             MessageDatabase = null,
             NtDataPath = null,
+            Self = default,
         };
     }
 
@@ -146,6 +178,7 @@ internal sealed record QQNtDatabaseRuntimeGroup(
             AndroidChatPicPath = null,
             AndroidNtUid = null,
             AndroidRand = null,
+            Self = default,
         };
     }
 
@@ -170,6 +203,7 @@ internal sealed record QQNtDatabaseRuntimeGroup(
             CipherHmacAlgorithm = (MessageDatabase?.RawDatabase ?? AndroidMessageDatabase?.RawDatabase ?? GroupInfoDatabase?.RawDatabase
                     ?? ProfileInfoDatabase?.RawDatabase ?? GroupMessageFtsDatabase?.RawDatabase ?? BuddyMessageFtsDatabase?.RawDatabase)
                 ?.CipherHmacAlgorithm.ToQQNtHmacAlgorithm(),
+            SelfUin = ConfiguredSelfUin,
         };
 
         if (platformType is DatabasePlatformType.AndroidQQNT)
@@ -194,6 +228,7 @@ internal sealed record QQNtDatabaseRuntimeGroup(
                     ProfileInfoDbPath = qqnt.ProfileInfoDbPath,
                     ProfileInfoDbPassword = qqnt.ProfileInfoDbPassword,
                     CipherHmacAlgorithm = qqnt.CipherHmacAlgorithm,
+                    SelfUin = qqnt.SelfUin,
                 },
             };
         }

@@ -35,7 +35,7 @@ internal sealed class AndroidMobileQQMessageTimelineProvider : IMessageTimelineP
         var message = database.LoadMessage(conversation.AndroidMobileQQTableName, messageSeq, messageId);
         return message is null
             ? null
-            : MessageRecordFactory.FromAndroidMobileQQ(message, conversation);
+            : MessageRecordFactory.FromAndroidMobileQQ(message, conversation, database.IsSentBySelf(message));
     }
 
     public List<MessageRecord> LoadLatestMessages(
@@ -51,7 +51,7 @@ internal sealed class AndroidMobileQQMessageTimelineProvider : IMessageTimelineP
 
         return database
             .LoadLatestMessages(conversation.AndroidMobileQQTableName, pageSize, filter.ToQueryFilter())
-            .Select(message => MessageRecordFactory.FromAndroidMobileQQ(message, conversation))
+            .Select(message => MessageRecordFactory.FromAndroidMobileQQ(message, conversation, database.IsSentBySelf(message)))
             .ToList();
     }
 
@@ -68,7 +68,7 @@ internal sealed class AndroidMobileQQMessageTimelineProvider : IMessageTimelineP
 
         return database
             .LoadEarliestMessages(conversation.AndroidMobileQQTableName, pageSize, filter.ToQueryFilter())
-            .Select(message => MessageRecordFactory.FromAndroidMobileQQ(message, conversation))
+            .Select(message => MessageRecordFactory.FromAndroidMobileQQ(message, conversation, database.IsSentBySelf(message)))
             .ToList();
     }
 
@@ -87,7 +87,7 @@ internal sealed class AndroidMobileQQMessageTimelineProvider : IMessageTimelineP
 
         return database
             .LoadOlderMessages(conversation.AndroidMobileQQTableName, messageSeq, messageId, pageSize, filter.ToQueryFilter())
-            .Select(message => MessageRecordFactory.FromAndroidMobileQQ(message, conversation))
+            .Select(message => MessageRecordFactory.FromAndroidMobileQQ(message, conversation, database.IsSentBySelf(message)))
             .ToList();
     }
 
@@ -106,7 +106,7 @@ internal sealed class AndroidMobileQQMessageTimelineProvider : IMessageTimelineP
 
         return database
             .LoadNewerMessages(conversation.AndroidMobileQQTableName, messageSeq, messageId, pageSize, filter.ToQueryFilter())
-            .Select(message => MessageRecordFactory.FromAndroidMobileQQ(message, conversation))
+            .Select(message => MessageRecordFactory.FromAndroidMobileQQ(message, conversation, database.IsSentBySelf(message)))
             .ToList();
     }
 

@@ -40,7 +40,7 @@ internal sealed class ConversationMessageSearchProviderFactory
         ? "输入关键词，支持中文、拼音、首字母、URL"
         : "输入关键词，搜索聊天记录";
 
-    private bool HasQqNtFtsDatabase =>
+    public bool HasQqNtFtsDatabase =>
         _databaseService.GroupMessageFtsDatabase is not null ||
         _databaseService.BuddyMessageFtsDatabase is not null;
 

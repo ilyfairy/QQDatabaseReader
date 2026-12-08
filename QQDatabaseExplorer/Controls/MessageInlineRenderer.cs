@@ -11,7 +11,13 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Avalonia.Media.Immutable;
+using MaterialColorUtilities.HCT;
+using MaterialColorUtilities.Utils;
+using MaterialSymbols;
+using MaterialSymbols.Avalonia;
 using QQDatabaseExplorer.Models;
+using M3Symbol = Material3Expressive.Foundation.Rendering.MaterialSymbol;
 
 namespace QQDatabaseExplorer.Controls;
 
@@ -26,51 +32,55 @@ public static class MessageInlineRenderer
     private const double ImageMaxHeight = 180;
     private const double BrokenImageMinWidth = 88;
     private const double BrokenImageMinHeight = 72;
-    private const double VoiceCardHeight = 24;
-    private const double VoiceCardBaseWidth = 58;
-    private const double VoiceCardMinWidth = 66;
-    private const double VoiceCardMaxWidth = 104;
+    private const double BrokenImageIconOnlySize = 40;
+    private const double BrokenImageSmallWidth = 120;
+    private const double BrokenImageSmallHeight = 100;
+    // 缺失的图片保持宽高比但不按原尺寸显示, 免得丢了很多文件的备份满屏都是红块
+    private const double BrokenImageMaxWidth = 160;
+    private const double BrokenImageMaxHeight = 120;
+    private const double VideoPlayButtonSize = 48;
+    private const double VideoDurationMinWidth = 120;
+    private const double VideoDurationMinHeight = 96;
+
+    // 卡片: 1px 描边, 内边距 12, 文字行高按 M3 字体层级 (TitleSmall 20, BodySmall 和 LabelMedium 16)
     private const double MessageCardWidth = 270;
-    private const double FileCardHeight = 54;
-    private static readonly Thickness FileCardPadding = new(12, 9, 12, 9);
-    private const double FileIconSize = 36;
-    private const double FileColumnSpacing = 10;
-    private static readonly Thickness ForwardedCardPadding = new(12, 10, 12, 9);
-    private static readonly Thickness SharedContactCardPadding = new(12, 9, 12, 8);
-    private const double ForwardedCardTitleHeight = 22;
-    private const double ForwardedCardPreviewLineHeight = 18;
-    private const double ForwardedCardSeparatorTopMargin = 8;
-    private const double ForwardedCardSeparatorHeight = 1;
-    private const double ForwardedCardFooterTopMargin = 7;
+    private const double CardPadding = 12;
+    private const double CardBorderThickness = 1;
+    private const double CardChromeHeight = 2 * (CardPadding + CardBorderThickness);
+    private const double CardTitleHeight = 20;
+    private const double CardBodyLineHeight = 16;
+    private const double CardSeparatorTopMargin = 10;
+    private const double CardSeparatorHeight = 1;
+    private const double CardFooterTopMargin = 8;
+    private const double CardChevronSize = 18;
+    private const double FileIconSize = 40;
+    private const double FileIconGlyphSize = 22;
+    private const double FileColumnSpacing = 12;
+    private const double FileTextSpacing = 2;
+    private const double FileCardHeight = CardChromeHeight + FileIconSize;
+    private const double ForwardedCardTitleSpacing = 4;
     private const double ForwardedCardFooterHeight = 18;
     private const double SharedContactAvatarSize = 46;
     private const double SharedContactColumnSpacing = 12;
-    private const double SharedContactTitleHeight = 18;
-    private const double SharedContactSubtitleLineHeight = 16;
-    private const double SharedContactBodyBottomMargin = 9;
-    private const double SharedContactFooterTopMargin = 7;
-    private const double SharedContactFooterHeight = 17;
-    private static readonly Thickness MiniAppCardPadding = new(12, 10, 12, 6);
-    private const double MiniAppHeaderHeight = 20;
-    private const double MiniAppHeaderSpacing = 8;
-    private const double MiniAppIconSize = 18;
+    private const double SharedContactTextSpacing = 2;
+    private const double SharedContactFooterHeight = 16;
     private const double MiniAppCardWidth = 320;
-    private const double MiniAppTitleHeight = 42;
-    private const double MiniAppHostTopMargin = 5;
+    private const double MiniAppHeaderHeight = 20;
+    private const double MiniAppHeaderSpacing = 6;
+    private const double MiniAppIconSize = 18;
+    private const double MiniAppTitleTopMargin = 8;
+    private const double MiniAppTitleHeight = 2 * CardTitleHeight;
+    private const double MiniAppHostTopMargin = 4;
     private const double MiniAppHostHeight = 18;
-    private const double MiniAppPreviewTopMargin = 8;
+    private const double MiniAppPreviewTopMargin = 10;
     private const double MiniAppPreviewHeight = 166;
-    private const double MiniAppFooterTopMargin = 10;
-    private const double MiniAppFooterSpacing = 4;
     private const double MiniAppFooterHeight = 16;
     private const double ReplyPreviewMaxWidth = 560;
     private const double ReplyPreviewMaxHeight = 70;
 
-    public static readonly FontFamily TextFontFamily = new("Inter, Microsoft YaHei UI, Segoe UI Emoji, fonts:QQDatabaseExplorerEmoji#Noto Color Emoji");
-    public static readonly FontFamily EmojiFontFamily = new("Segoe UI Emoji, fonts:QQDatabaseExplorerEmoji#Noto Color Emoji, Inter, Microsoft YaHei UI");
-
-    public static readonly IBrush UnsupportedTextBrush = new SolidColorBrush(Color.FromRgb(220, 38, 38));
-    public static readonly IBrush UrlTextBrush = new SolidColorBrush(Color.FromRgb(22, 119, 255));
+    // 拉丁字母用 Roboto (随 Material 主题附带), 中文用 Microsoft YaHei UI, 然后是 emoji 字体
+    public static readonly FontFamily TextFontFamily = new("fonts:Roboto#Roboto, Microsoft YaHei UI, Segoe UI Emoji, fonts:QQDatabaseExplorerEmoji#Noto Color Emoji");
+    public static readonly FontFamily EmojiFontFamily = new("Segoe UI Emoji, fonts:QQDatabaseExplorerEmoji#Noto Color Emoji, fonts:Roboto#Roboto, Microsoft YaHei UI");
 
     public static readonly AttachedProperty<IReadOnlyList<AvaQQMessageSegment>?> SegmentsProperty =
         AvaloniaProperty.RegisterAttached<MessageSelectableTextBlock, IReadOnlyList<AvaQQMessageSegment>?>(
@@ -695,7 +705,7 @@ public static class MessageInlineRenderer
 
         var copyStart = textPosition;
         var part = MessageCopyPart.CreateText(text, segment.Tone, segment.LinkUrl, segment);
-        var foreground = GetTextBrush(segment);
+        var foreground = GetRunTone(segment);
         var isLink = segment.LinkUrl is not null;
 
         if (!EmojiTextRunHelper.MayContainEmojiFontText(text))
@@ -746,7 +756,7 @@ public static class MessageInlineRenderer
         ref int textPosition)
     {
         var lineBreakText = Environment.NewLine;
-        runs.Add(MessageRenderRun.CreateText(textPosition, lineBreakText, null, false));
+        runs.Add(MessageRenderRun.CreateText(textPosition, lineBreakText, MessageRenderRunTone.Default, false));
         copySpans.Add(new MessageCopySpan(textPosition, lineBreakText.Length, MessageCopyPart.CreateText(lineBreakText)));
         logicalText.Append(lineBreakText);
         textPosition += lineBreakText.Length;
@@ -780,10 +790,11 @@ public static class MessageInlineRenderer
     {
         var isImageDisplayable = IsImageDisplayable(segment);
         var (width, height) = GetImageDisplaySize(segment.ImageWidth, segment.ImageHeight, segment.ImageMaxWidth, segment.ImageMaxHeight);
-        if (!isImageDisplayable && !HasKnownImageSize(segment))
+        if (!isImageDisplayable)
         {
-            width = BrokenImageMinWidth;
-            height = BrokenImageMinHeight;
+            (width, height) = HasKnownImageSize(segment)
+                ? LimitBrokenMediaSize(width, height)
+                : (BrokenImageMinWidth, BrokenImageMinHeight);
         }
 
         var copyPart = MessageCopyPart.CreateImage(
@@ -832,7 +843,7 @@ public static class MessageInlineRenderer
             segment,
             copyPart,
             GetVoiceCardWidth(segment),
-            VoiceCardHeight,
+            VoiceMessageInline.PreferredHeight,
             segment.IsVoiceAvailable);
 
         runs.Add(MessageRenderRun.CreateMedia(media));
@@ -857,6 +868,10 @@ public static class MessageInlineRenderer
         {
             width = BrokenImageMinWidth;
             height = BrokenImageMinHeight;
+        }
+        else if (!isDisplayable && !segment.IsVideoAvailable)
+        {
+            (width, height) = LimitBrokenMediaSize(width, height);
         }
 
         var copyPart = MessageCopyPart.CreateFile(
@@ -895,14 +910,7 @@ public static class MessageInlineRenderer
 
     private static double GetVoiceCardWidth(AvaQQMessageSegment segment)
     {
-        var text = segment.IsVoiceAvailable
-            ? segment.VoiceDurationMilliseconds is > 0
-                ? AvaQQMessageSegment.FormatVoiceDuration(segment.VoiceDurationMilliseconds.Value)
-                : "语音"
-            : "语音未找到";
-
-        var textWidth = text.Sum(ch => ch < 128 ? 7d : 13d);
-        return Math.Clamp(VoiceCardBaseWidth + textWidth, VoiceCardMinWidth, VoiceCardMaxWidth);
+        return VoiceMessageInline.GetPreferredWidth(segment);
     }
 
     private static void AddSharedContact(
@@ -941,18 +949,30 @@ public static class MessageInlineRenderer
         textPosition++;
     }
 
-    private static IBrush? GetTextBrush(AvaQQMessageSegment segment)
+    private static MessageRenderRunTone GetRunTone(AvaQQMessageSegment segment)
     {
         if (!string.IsNullOrWhiteSpace(segment.LinkUrl))
-            return UrlTextBrush;
+            return MessageRenderRunTone.Link;
 
         if (segment.Tone == AvaQQMessageSegmentTone.Mention)
-            return UrlTextBrush;
+            return MessageRenderRunTone.Link;
 
         return segment.Tone == AvaQQMessageSegmentTone.Warning ||
                segment.Type == AvaQQMessageSegmentType.Unsupported
-            ? UnsupportedTextBrush
-            : null;
+            ? MessageRenderRunTone.Warning
+            : MessageRenderRunTone.Default;
+    }
+
+    /// <summary>
+    /// 控件用的是默认字体或 Material 字体层级的字体时, 消息文字保留自己的回退链 (中文和 emoji 字体);
+    /// 显式指定的其他字体照常使用
+    /// </summary>
+    public static FontFamily ResolveTextFontFamily(FontFamily fontFamily)
+    {
+        return Equals(fontFamily, FontFamily.Default) ||
+               string.Equals(fontFamily.Name, "Roboto", StringComparison.OrdinalIgnoreCase)
+            ? TextFontFamily
+            : fontFamily;
     }
 
     private static FaceMetrics GetFaceMetrics(TextBlock textBlock)
@@ -987,6 +1007,9 @@ public static class MessageInlineRenderer
         };
     }
 
+    // 以下代码只设置尺寸和结构. 颜色, 圆角和文字样式来自
+    // Styles/MessageContent.axaml 里的样式类, 所以换主题或配色时会实时重绘
+
     private static Control CreateVoiceControl(MessageMediaRun media)
     {
         var segment = media.Segment;
@@ -1007,110 +1030,189 @@ public static class MessageInlineRenderer
 
     private static Control CreateVideoControl(MessageMediaRun media)
     {
-        if (media.Segment is null || !media.IsDisplayable)
+        var segment = media.Segment;
+        if (segment is null || (!media.IsDisplayable && !segment.IsVideoAvailable))
         {
-            return CreateBrokenImageControl(media);
+            return CreateBrokenMediaControl(media, MaterialSymbolCodepoint.VideocamOff);
         }
 
-        var overlay = media.Segment.IsVideoAvailable
-            ? CreateVideoPlayOverlay()
-            : CreateUnavailableVideoOverlay();
+        var content = new Grid
+        {
+            Width = media.Width,
+            Height = media.Height,
+            IsHitTestVisible = false,
+        };
+
+        if (media.IsDisplayable)
+        {
+            content.Children.Add(new LocalMessageImage
+            {
+                SourcePath = media.SourcePath,
+                Width = media.Width,
+                Height = media.Height,
+                MaxWidth = media.Width,
+                MaxHeight = media.Height,
+                Stretch = Stretch.UniformToFill,
+                IsHitTestVisible = false,
+            });
+        }
+
+        if (segment.IsVideoAvailable)
+        {
+            content.Children.Add(CreatePlayButton(VideoPlayButtonSize));
+            if (segment.VideoDurationMilliseconds is { } duration && duration > 0 &&
+                media.Width >= VideoDurationMinWidth &&
+                media.Height >= VideoDurationMinHeight)
+            {
+                content.Children.Add(CreateVideoDurationBadge(duration));
+            }
+        }
+        else
+        {
+            content.Children.Add(CreateMissingPill("视频文件未找到"));
+        }
 
         var control = new Border
         {
+            Classes = { "msg-video" },
             Width = media.Width,
             Height = media.Height,
             MaxWidth = media.Width,
             MaxHeight = media.Height,
             Margin = new Thickness(0),
-            CornerRadius = new CornerRadius(4),
             ClipToBounds = true,
             UseLayoutRounding = true,
             IsHitTestVisible = false,
-            Child = new Grid
+            Child = content,
+        };
+        if (!media.IsDisplayable)
+            control.Classes.Add("no-cover");
+
+        RenderOptions.SetBitmapInterpolationMode(control, BitmapInterpolationMode.HighQuality);
+        SetVideoSegment(control, segment);
+        return control;
+    }
+
+    private static Control CreatePlayButton(double size)
+    {
+        var iconSize = Math.Round(size * 0.6);
+        return new Panel
+        {
+            Width = size,
+            Height = size,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            IsHitTestVisible = false,
+            Children =
             {
-                Width = media.Width,
-                Height = media.Height,
-                Children =
+                new Border
                 {
-                    new LocalMessageImage
-                    {
-                        SourcePath = media.SourcePath,
-                        Width = media.Width,
-                        Height = media.Height,
-                        MaxWidth = media.Width,
-                        MaxHeight = media.Height,
-                        Stretch = Stretch.UniformToFill,
-                        IsHitTestVisible = false,
-                    },
-                    overlay,
+                    Classes = { "msg-scrim" },
+                    CornerRadius = new CornerRadius(size / 2),
+                    IsHitTestVisible = false,
+                },
+                CreateSymbol(MaterialSymbolCodepoint.PlayArrow, iconSize, "msg-play-icon", fill: 1),
+            },
+        };
+    }
+
+    private static Control CreateVideoDurationBadge(int durationMilliseconds)
+    {
+        var duration = TimeSpan.FromMilliseconds(Math.Max(1000, durationMilliseconds));
+        var text = duration.TotalHours >= 1
+            ? $"{(int)duration.TotalHours}:{duration.Minutes:00}:{duration.Seconds:00}"
+            : $"{(int)duration.TotalMinutes}:{duration.Seconds:00}";
+
+        return new Panel
+        {
+            Margin = new Thickness(0, 0, 8, 8),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            IsHitTestVisible = false,
+            Children =
+            {
+                new Border
+                {
+                    Classes = { "msg-scrim" },
+                    CornerRadius = new CornerRadius(999),
+                    IsHitTestVisible = false,
+                },
+                new TextBlock
+                {
+                    Classes = { "msg-video-duration" },
+                    Text = text,
+                    Margin = new Thickness(8, 2),
+                    IsHitTestVisible = false,
                 },
             },
         };
-        RenderOptions.SetBitmapInterpolationMode(control, BitmapInterpolationMode.HighQuality);
-        SetVideoSegment(control, media.Segment);
-        return control;
+    }
+
+    private static Control CreateMissingPill(string text)
+    {
+        return new Border
+        {
+            Classes = { "msg-missing-pill" },
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            IsHitTestVisible = false,
+            Child = new TextBlock
+            {
+                Text = text,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                IsHitTestVisible = false,
+            },
+        };
     }
 
     private static Control CreateFileControl(MessageMediaRun media)
     {
         var segment = media.Segment;
-        var contentWidth = Math.Max(1, media.Width - FileCardPadding.Left - FileCardPadding.Right);
+        var contentWidth = GetCardContentWidth(media.Width);
         var textWidth = Math.Max(1, contentWidth - FileIconSize - FileColumnSpacing);
         var fileName = string.IsNullOrWhiteSpace(segment?.FileName)
             ? "文件"
             : segment!.FileName!;
-        var subtitle = segment?.IsFileAvailable == true
-            ? FormatFileSize(segment.FileSize)
+        var isAvailable = segment?.IsFileAvailable == true;
+        var subtitle = isAvailable
+            ? FormatFileSize(segment!.FileSize)
             : "文件未找到";
 
         var icon = new Border
         {
+            Classes = { "msg-file-icon" },
             Width = FileIconSize,
             Height = FileIconSize,
-            CornerRadius = new CornerRadius(5),
-            Background = new SolidColorBrush(Color.FromRgb(232, 239, 255)),
             VerticalAlignment = VerticalAlignment.Center,
             IsHitTestVisible = false,
-            Child = new TextBlock
-            {
-                Text = "FILE",
-                FontSize = 9,
-                FontWeight = FontWeight.SemiBold,
-                Foreground = new SolidColorBrush(Color.FromRgb(64, 112, 214)),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-                IsHitTestVisible = false,
-            },
+            Child = CreateSymbol(GetFileSymbol(fileName), FileIconGlyphSize, fill: 1),
         };
 
         var title = new TextBlock
         {
+            Classes = { "msg-card-title" },
             Text = fileName,
             Width = textWidth,
-            Height = 19,
-            FontSize = 13,
-            Foreground = new SolidColorBrush(Color.FromRgb(25, 25, 25)),
+            Height = CardTitleHeight,
             TextTrimming = TextTrimming.CharacterEllipsis,
             IsHitTestVisible = false,
         };
 
         var subtitleBlock = new TextBlock
         {
+            Classes = { "msg-card-sub" },
             Text = subtitle,
             Width = textWidth,
-            Height = 16,
-            FontSize = 11,
-            Foreground = segment?.IsFileAvailable == true
-                ? new SolidColorBrush(Color.FromRgb(117, 117, 117))
-                : UnsupportedTextBrush,
+            Height = CardBodyLineHeight,
             TextTrimming = TextTrimming.CharacterEllipsis,
             IsHitTestVisible = false,
         };
+        if (!isAvailable)
+            subtitleBlock.Classes.Add("missing");
 
         var textPanel = new StackPanel
         {
-            Spacing = 1,
+            Spacing = FileTextSpacing,
             Width = textWidth,
             VerticalAlignment = VerticalAlignment.Center,
             IsHitTestVisible = false,
@@ -1120,39 +1222,62 @@ public static class MessageInlineRenderer
                 subtitleBlock,
             },
         };
+        Grid.SetColumn(textPanel, 2);
 
-        var control = new Border
+        var control = CreateCard(media, interactive: isAvailable);
+        control.DataContext = segment;
+        control.Child = new Grid
         {
-            Width = media.Width,
-            Height = media.Height,
-            Margin = new Thickness(0),
-            Padding = FileCardPadding,
-            Background = Brushes.Transparent,
-            CornerRadius = new CornerRadius(6),
-            ClipToBounds = true,
-            DataContext = segment,
-            Child = new Grid
+            Width = contentWidth,
+            ColumnDefinitions = new ColumnDefinitions
             {
-                Width = contentWidth,
-                ColumnDefinitions = new ColumnDefinitions
-                {
-                    new(FileIconSize, GridUnitType.Pixel),
-                    new(FileColumnSpacing, GridUnitType.Pixel),
-                    new(1, GridUnitType.Star),
-                },
-                Children =
-                {
-                    icon,
-                    textPanel,
-                },
+                new(FileIconSize, GridUnitType.Pixel),
+                new(FileColumnSpacing, GridUnitType.Pixel),
+                new(1, GridUnitType.Star),
+            },
+            Children =
+            {
+                icon,
+                textPanel,
             },
         };
-        Grid.SetColumn(textPanel, 2);
 
         if (segment is not null)
             SetFileSegment(control, segment);
 
         return control;
+    }
+
+    private static MaterialSymbolCodepoint GetFileSymbol(string? fileName)
+    {
+        var extension = Path.GetExtension(fileName ?? string.Empty).TrimStart('.').ToLowerInvariant();
+        return extension switch
+        {
+            "pdf" => MaterialSymbolCodepoint.PictureAsPdf,
+            "zip" or "rar" or "7z" or "tar" or "gz" or "tgz" or "bz2" or "xz" or "zst" or "cab" or "iso" =>
+                MaterialSymbolCodepoint.FolderZip,
+            "jpg" or "jpeg" or "png" or "gif" or "bmp" or "webp" or "heic" or "heif" or "tif" or "tiff" or "svg" or "ico" or "psd" =>
+                MaterialSymbolCodepoint.Image,
+            "mp4" or "mkv" or "avi" or "mov" or "wmv" or "flv" or "webm" or "m4v" or "3gp" or "rmvb" =>
+                MaterialSymbolCodepoint.Movie,
+            "mp3" or "wav" or "flac" or "aac" or "ogg" or "m4a" or "wma" or "amr" or "silk" or "opus" or "ape" =>
+                MaterialSymbolCodepoint.AudioFile,
+            "doc" or "docx" or "odt" or "rtf" or "txt" or "md" or "wps" or "log" =>
+                MaterialSymbolCodepoint.Description,
+            "xls" or "xlsx" or "csv" or "ods" or "et" =>
+                MaterialSymbolCodepoint.TableChart,
+            "ppt" or "pptx" or "odp" or "key" or "dps" =>
+                MaterialSymbolCodepoint.Slideshow,
+            "c" or "cpp" or "h" or "hpp" or "cs" or "java" or "kt" or "py" or "js" or "ts" or "json" or "xml" or "html" or "htm" or
+                "css" or "go" or "rs" or "sh" or "bat" or "ps1" or "lua" or "php" or "rb" or "swift" or "yml" or "yaml" or "toml" or
+                "ini" or "sql" =>
+                MaterialSymbolCodepoint.Code,
+            "apk" or "apks" or "xapk" => MaterialSymbolCodepoint.Android,
+            "exe" or "msi" or "dmg" or "pkg" or "deb" or "rpm" or "appimage" => MaterialSymbolCodepoint.InstallDesktop,
+            "epub" or "mobi" or "azw3" => MaterialSymbolCodepoint.MenuBook,
+            "ttf" or "otf" or "ttc" or "woff" or "woff2" => MaterialSymbolCodepoint.FontDownload,
+            _ => MaterialSymbolCodepoint.Draft,
+        };
     }
 
     private static string FormatFileSize(long? size)
@@ -1172,50 +1297,6 @@ public static class MessageInlineRenderer
         return unitIndex == 0
             ? $"{size.Value} {units[unitIndex]}"
             : $"{value:0.#} {units[unitIndex]}";
-    }
-
-    private static Control CreateVideoPlayOverlay()
-    {
-        return new Border
-        {
-            Width = 42,
-            Height = 42,
-            CornerRadius = new CornerRadius(21),
-            Background = new SolidColorBrush(Color.FromArgb(150, 0, 0, 0)),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            IsHitTestVisible = false,
-            Child = new TextBlock
-            {
-                Text = "▶",
-                FontSize = 20,
-                Foreground = Brushes.White,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(2, 0, 0, 1),
-                IsHitTestVisible = false,
-            },
-        };
-    }
-
-    private static Control CreateUnavailableVideoOverlay()
-    {
-        return new Border
-        {
-            Padding = new Thickness(8, 4),
-            CornerRadius = new CornerRadius(4),
-            Background = new SolidColorBrush(Color.FromArgb(190, 127, 29, 29)),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            IsHitTestVisible = false,
-            Child = new TextBlock
-            {
-                Text = "视频文件未找到",
-                FontSize = 12,
-                Foreground = Brushes.White,
-                IsHitTestVisible = false,
-            },
-        };
     }
 
     private static Control CreateFaceControl(MessageMediaRun media)
@@ -1251,17 +1332,17 @@ public static class MessageInlineRenderer
     {
         if (media.Segment is null || !media.IsDisplayable)
         {
-            return CreateBrokenImageControl(media);
+            return CreateBrokenMediaControl(media, MaterialSymbolCodepoint.HideImage);
         }
 
         var control = new Border
         {
+            Classes = { "msg-image" },
             Width = media.Width,
             Height = media.Height,
             MaxWidth = media.Width,
             MaxHeight = media.Height,
             Margin = new Thickness(0, 2, 0, 2),
-            CornerRadius = new CornerRadius(4),
             ClipToBounds = true,
             UseLayoutRounding = true,
             IsHitTestVisible = false,
@@ -1281,49 +1362,73 @@ public static class MessageInlineRenderer
         return control;
     }
 
-    private static Control CreateBrokenImageControl(MessageMediaRun media)
+    private static Control CreateBrokenMediaControl(MessageMediaRun media, MaterialSymbolCodepoint symbol)
     {
         var width = media.Width;
         var height = media.Height;
         var compact = height < BrokenImageMinHeight || width < BrokenImageMinWidth;
+        var small = height < BrokenImageSmallHeight || width < BrokenImageSmallWidth;
+        var iconOnly = height < BrokenImageIconOnlySize || width < BrokenImageIconOnlySize;
 
-        var content = new TextBlock
+        var panel = new StackPanel
         {
-            Text = media.Segment?.DisplayText ?? media.CopyPart.Text,
-            Foreground = UnsupportedTextBrush,
-            FontSize = compact ? 10 : 12,
-            TextAlignment = TextAlignment.Center,
+            Spacing = compact ? 2 : small ? 4 : 6,
+            Margin = new Thickness(compact ? 4 : small ? 8 : 10),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(compact ? 3 : 8, 0),
+            IsHitTestVisible = false,
         };
-        Grid.SetRow(content, 1);
+        var iconSize = iconOnly
+            ? Math.Max(8, Math.Min(18, Math.Min(width, height) - 4))
+            : compact ? 18 : small ? 20 : 24;
+        var icon = CreateSymbol(symbol, iconSize, "msg-broken-icon");
+        icon.HorizontalAlignment = HorizontalAlignment.Center;
+        panel.Children.Add(icon);
+
+        if (!iconOnly)
+        {
+            panel.Children.Add(new TextBlock
+            {
+                Classes = { "msg-broken-text" },
+                Text = GetMediaLabel(media.Segment?.DisplayText ?? media.CopyPart.Text),
+                TextAlignment = TextAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                TextWrapping = TextWrapping.Wrap,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxLines = height >= BrokenImageMinHeight ? 2 : 1,
+                IsHitTestVisible = false,
+            });
+        }
 
         var control = new Border
         {
+            Classes = { "msg-broken-media" },
             Width = width,
             Height = height,
             MaxWidth = width,
             MaxHeight = height,
             Margin = new Thickness(0, 2, 0, 2),
-            CornerRadius = new CornerRadius(4),
-            BorderThickness = new Thickness(1),
-            BorderBrush = UnsupportedTextBrush,
-            Background = new SolidColorBrush(Color.FromRgb(254, 242, 242)),
             ClipToBounds = true,
             IsHitTestVisible = false,
-            Child = new Grid
-            {
-                ClipToBounds = true,
-                RowDefinitions = RowDefinitions.Parse("*,Auto,*"),
-                Children =
-                {
-                    content,
-                },
-            },
+            Child = panel,
         };
+        if (compact)
+            control.Classes.Add("compact");
+
         return control;
+    }
+
+    /// <summary>
+    /// 媒体段去掉复制用方括号后的显示文字, 例如 "[图片已损坏]" 变成 "图片已损坏"
+    /// </summary>
+    private static string GetMediaLabel(string? text)
+    {
+        var label = text?.Trim() ?? string.Empty;
+        if (label.Length > 2 && label[0] == '[' && label[^1] == ']')
+            label = label[1..^1];
+
+        // 占位块不大, "图片文件未找到" 会被截断, 说成 "图片未找到"
+        return label.Replace("文件未找到", "未找到", StringComparison.Ordinal);
     }
 
     private static Control CreateForwardedMessageControl(MessageMediaRun media)
@@ -1331,25 +1436,23 @@ public static class MessageInlineRenderer
         var card = media.Segment?.ForwardedMessage;
         var title = string.IsNullOrWhiteSpace(card?.Title) ? "聊天记录" : card!.Title;
         var footer = string.IsNullOrWhiteSpace(card?.Footer) ? "查看转发消息" : card!.Footer;
-        var previewLines = card?.PreviewLines.Take(3).Where(line => !string.IsNullOrWhiteSpace(line)).ToArray() ?? [];
-        var contentWidth = Math.Max(1, media.Width - ForwardedCardPadding.Left - ForwardedCardPadding.Right);
+        var previewLines = GetForwardedPreviewLines(card);
+        var contentWidth = GetCardContentWidth(media.Width);
 
         var grid = new Grid
         {
             RowDefinitions = RowDefinitions.Parse("Auto,Auto,Auto,Auto"),
             Width = contentWidth,
+            IsHitTestVisible = false,
         };
 
         var titleBlock = new TextBlock
         {
+            Classes = { "msg-card-title" },
             Text = title,
-            FontSize = 14,
-            Foreground = new SolidColorBrush(Color.FromRgb(25, 25, 25)),
-            TextAlignment = TextAlignment.Left,
-            HorizontalAlignment = HorizontalAlignment.Left,
             Width = contentWidth,
+            Height = CardTitleHeight,
             TextTrimming = TextTrimming.CharacterEllipsis,
-            Height = ForwardedCardTitleHeight,
         };
         Grid.SetRow(titleBlock, 0);
         grid.Children.Add(titleBlock);
@@ -1357,17 +1460,16 @@ public static class MessageInlineRenderer
         var previewPanel = new StackPanel
         {
             Spacing = 0,
-            Margin = new Thickness(0),
+            Margin = new Thickness(0, ForwardedCardTitleSpacing, 0, 0),
         };
         foreach (var line in previewLines)
         {
             previewPanel.Children.Add(new TextBlock
             {
+                Classes = { "msg-card-sub" },
                 Text = line,
-                FontSize = 12,
                 Width = contentWidth,
-                Height = ForwardedCardPreviewLineHeight,
-                Foreground = new SolidColorBrush(Color.FromRgb(117, 117, 117)),
+                Height = CardBodyLineHeight,
                 TextTrimming = TextTrimming.CharacterEllipsis,
             });
         }
@@ -1376,11 +1478,10 @@ public static class MessageInlineRenderer
         {
             previewPanel.Children.Add(new TextBlock
             {
+                Classes = { "msg-card-sub", "empty" },
                 Text = "暂无本地预览",
-                FontSize = 12,
                 Width = contentWidth,
-                Height = ForwardedCardPreviewLineHeight,
-                Foreground = new SolidColorBrush(Color.FromRgb(150, 150, 150)),
+                Height = CardBodyLineHeight,
                 TextTrimming = TextTrimming.CharacterEllipsis,
             });
         }
@@ -1388,39 +1489,18 @@ public static class MessageInlineRenderer
         Grid.SetRow(previewPanel, 1);
         grid.Children.Add(previewPanel);
 
-        var separator = new Border
-        {
-            Height = ForwardedCardSeparatorHeight,
-            Margin = new Thickness(0, ForwardedCardSeparatorTopMargin, 0, 0),
-            Background = new SolidColorBrush(Color.FromRgb(235, 235, 235)),
-        };
+        var separator = CreateCardDivider(CardSeparatorTopMargin);
         Grid.SetRow(separator, 2);
         grid.Children.Add(separator);
 
-        var footerBlock = new TextBlock
-        {
-            Text = footer,
-            FontSize = 12,
-            Foreground = new SolidColorBrush(Color.FromRgb(128, 128, 128)),
-            Width = contentWidth,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            Height = ForwardedCardFooterHeight,
-            Margin = new Thickness(0, ForwardedCardFooterTopMargin, 0, 0),
-        };
-        Grid.SetRow(footerBlock, 3);
-        grid.Children.Add(footerBlock);
+        var footerRow = CreateCardFooter(footer, contentWidth, ForwardedCardFooterHeight, withChevron: true);
+        footerRow.Margin = new Thickness(0, CardFooterTopMargin, 0, 0);
+        Grid.SetRow(footerRow, 3);
+        grid.Children.Add(footerRow);
 
-        var control = new Border
-        {
-            Width = media.Width,
-            Height = media.Height,
-            Margin = new Thickness(0),
-            Padding = ForwardedCardPadding,
-            Background = Brushes.Transparent,
-            ClipToBounds = true,
-            Cursor = new Cursor(StandardCursorType.Hand),
-            Child = grid,
-        };
+        var control = CreateCard(media, interactive: true);
+        control.Cursor = new Cursor(StandardCursorType.Hand);
+        control.Child = grid;
 
         if (media.Segment is not null)
             SetForwardedMessageSegment(control, media.Segment);
@@ -1428,17 +1508,23 @@ public static class MessageInlineRenderer
         return control;
     }
 
+    private static string[] GetForwardedPreviewLines(ForwardedMessageCard? card)
+    {
+        return card?.PreviewLines.Take(3).Where(line => !string.IsNullOrWhiteSpace(line)).ToArray() ?? [];
+    }
+
     private static double GetForwardedCardHeight(ForwardedMessageCard? card)
     {
-        var lineCount = Math.Max(1, Math.Min(3, card?.PreviewLines.Count ?? 0));
-        return ForwardedCardPadding.Top +
-               ForwardedCardTitleHeight +
-               lineCount * ForwardedCardPreviewLineHeight +
-               ForwardedCardSeparatorTopMargin +
-               ForwardedCardSeparatorHeight +
-               ForwardedCardFooterTopMargin +
-               ForwardedCardFooterHeight +
-               ForwardedCardPadding.Bottom;
+        // 预览为空时也显示一行 "暂无本地预览"
+        var lineCount = Math.Max(1, GetForwardedPreviewLines(card).Length);
+        return CardChromeHeight +
+               CardTitleHeight +
+               ForwardedCardTitleSpacing +
+               lineCount * CardBodyLineHeight +
+               CardSeparatorTopMargin +
+               CardSeparatorHeight +
+               CardFooterTopMargin +
+               ForwardedCardFooterHeight;
     }
 
     private static Control CreateSharedContactControl(MessageMediaRun media)
@@ -1447,7 +1533,7 @@ public static class MessageInlineRenderer
         var title = string.IsNullOrWhiteSpace(card?.Title) ? "名片" : card!.Title;
         var subtitle = card?.Subtitle ?? string.Empty;
         var tag = string.IsNullOrWhiteSpace(card?.Tag) ? "推荐" : card!.Tag;
-        var contentWidth = Math.Max(1, media.Width - SharedContactCardPadding.Left - SharedContactCardPadding.Right);
+        var contentWidth = GetCardContentWidth(media.Width);
         var textWidth = Math.Max(1, contentWidth - SharedContactAvatarSize - SharedContactColumnSpacing);
         var subtitleLineCount = GetSharedContactSubtitleLineCount(card);
 
@@ -1460,7 +1546,7 @@ public static class MessageInlineRenderer
             {
                 new Border
                 {
-                    Background = new SolidColorBrush(Color.FromRgb(232, 234, 240)),
+                    Classes = { "msg-card-avatar" },
                     CornerRadius = new CornerRadius(SharedContactAvatarSize / 2),
                 },
                 new AvatarImage
@@ -1475,30 +1561,28 @@ public static class MessageInlineRenderer
 
         var titleBlock = new TextBlock
         {
+            Classes = { "msg-card-title" },
             Text = title,
-            FontSize = 14,
             Width = textWidth,
-            Height = SharedContactTitleHeight,
-            Foreground = new SolidColorBrush(Color.FromRgb(25, 25, 25)),
+            Height = CardTitleHeight,
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
 
         var subtitleBlock = new TextBlock
         {
+            Classes = { "msg-card-sub" },
             Text = subtitle,
-            FontSize = 12,
             Width = textWidth,
-            MaxHeight = subtitleLineCount * SharedContactSubtitleLineHeight,
-            LineHeight = SharedContactSubtitleLineHeight,
-            Foreground = new SolidColorBrush(Color.FromRgb(117, 117, 117)),
+            MaxHeight = subtitleLineCount * CardBodyLineHeight,
             TextWrapping = subtitleLineCount > 1 ? TextWrapping.Wrap : TextWrapping.NoWrap,
             TextTrimming = TextTrimming.CharacterEllipsis,
             MaxLines = subtitleLineCount,
+            IsVisible = !string.IsNullOrWhiteSpace(subtitle),
         };
 
         var textPanel = new StackPanel
         {
-            Spacing = 3,
+            Spacing = SharedContactTextSpacing,
             Width = textWidth,
             ClipToBounds = true,
             VerticalAlignment = VerticalAlignment.Center,
@@ -1508,17 +1592,18 @@ public static class MessageInlineRenderer
                 subtitleBlock,
             },
         };
+        Grid.SetColumn(textPanel, 2);
 
         var body = new Grid
         {
             Width = contentWidth,
+            Height = GetSharedContactBodyHeight(card),
             ColumnDefinitions = new ColumnDefinitions
             {
                 new(SharedContactAvatarSize, GridUnitType.Pixel),
                 new(SharedContactColumnSpacing, GridUnitType.Pixel),
                 new(1, GridUnitType.Star),
             },
-            Margin = new Thickness(0, 0, 0, SharedContactBodyBottomMargin),
             ClipToBounds = true,
             Children =
             {
@@ -1526,67 +1611,49 @@ public static class MessageInlineRenderer
                 textPanel,
             },
         };
-        Grid.SetColumn(textPanel, 2);
 
-        var separator = new Border
-        {
-            Height = 1,
-            Width = contentWidth,
-            Background = new SolidColorBrush(Color.FromRgb(238, 238, 238)),
-        };
+        var separator = CreateCardDivider(CardSeparatorTopMargin);
         Grid.SetRow(separator, 1);
 
-        var footer = new TextBlock
-        {
-            Text = tag,
-            FontSize = 12,
-            Foreground = new SolidColorBrush(Color.FromRgb(117, 117, 117)),
-            Width = contentWidth,
-            Height = SharedContactFooterHeight,
-            Margin = new Thickness(0, SharedContactFooterTopMargin, 0, 0),
-            TextTrimming = TextTrimming.CharacterEllipsis,
-        };
+        var footer = CreateCardFooter(tag, contentWidth, SharedContactFooterHeight, withChevron: false);
+        footer.Margin = new Thickness(0, CardFooterTopMargin, 0, 0);
         Grid.SetRow(footer, 2);
 
-        var control = new Border
+        var hasJumpUrl = !string.IsNullOrWhiteSpace(card?.JumpUrl);
+        var control = CreateCard(media, interactive: hasJumpUrl);
+        control.Cursor = hasJumpUrl ? new Cursor(StandardCursorType.Hand) : null;
+        control.DataContext = media.Segment;
+        control.Child = new Grid
         {
-            Width = media.Width,
-            Height = media.Height,
-            Margin = new Thickness(0),
-            Padding = SharedContactCardPadding,
-            Background = Brushes.Transparent,
-            CornerRadius = new CornerRadius(6),
+            Width = contentWidth,
             ClipToBounds = true,
-            Cursor = string.IsNullOrWhiteSpace(card?.JumpUrl) ? null : new Cursor(StandardCursorType.Hand),
-            DataContext = media.Segment,
-            Child = new Grid
+            RowDefinitions = RowDefinitions.Parse("Auto,Auto,Auto"),
+            Children =
             {
-                Width = contentWidth,
-                ClipToBounds = true,
-                RowDefinitions = RowDefinitions.Parse("Auto,Auto,Auto"),
-                Children =
-                {
-                    body,
-                    separator,
-                    footer,
-                },
+                body,
+                separator,
+                footer,
             },
         };
 
         return control;
     }
 
+    private static double GetSharedContactBodyHeight(SharedContactCard? card)
+    {
+        return Math.Max(
+            SharedContactAvatarSize,
+            CardTitleHeight + SharedContactTextSpacing + GetSharedContactSubtitleLineCount(card) * CardBodyLineHeight);
+    }
+
     private static double GetSharedContactCardHeight(SharedContactCard? card)
     {
-        return SharedContactCardPadding.Top +
-               Math.Max(
-                   SharedContactAvatarSize,
-                   SharedContactTitleHeight + 3 + GetSharedContactSubtitleLineCount(card) * SharedContactSubtitleLineHeight) +
-               SharedContactBodyBottomMargin +
-               ForwardedCardSeparatorHeight +
-               SharedContactFooterTopMargin +
-               SharedContactFooterHeight +
-               SharedContactCardPadding.Bottom;
+        return CardChromeHeight +
+               GetSharedContactBodyHeight(card) +
+               CardSeparatorTopMargin +
+               CardSeparatorHeight +
+               CardFooterTopMargin +
+               SharedContactFooterHeight;
     }
 
     private static int GetSharedContactSubtitleLineCount(SharedContactCard? card)
@@ -1599,35 +1666,43 @@ public static class MessageInlineRenderer
         var card = media.Segment?.MiniApp;
         var appName = string.IsNullOrWhiteSpace(card?.AppName) ? "QQ小程序" : card!.AppName;
         var title = string.IsNullOrWhiteSpace(card?.Title) ? appName : card!.Title;
-        var contentWidth = Math.Max(1, media.Width - MiniAppCardPadding.Left - MiniAppCardPadding.Right);
+        var contentWidth = GetCardContentWidth(media.Width);
+
+        var appIcon = new Border
+        {
+            Classes = { "msg-miniapp-icon" },
+            Width = MiniAppIconSize,
+            Height = MiniAppIconSize,
+            VerticalAlignment = VerticalAlignment.Center,
+            ClipToBounds = true,
+            IsHitTestVisible = false,
+            Child = new RemoteImage
+            {
+                SourceUrl = card?.IconUrl,
+                Width = MiniAppIconSize,
+                Height = MiniAppIconSize,
+                Stretch = Stretch.UniformToFill,
+                IsHitTestVisible = false,
+            },
+        };
 
         var header = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 5,
+            Spacing = MiniAppHeaderSpacing,
             Width = contentWidth,
             Height = MiniAppHeaderHeight,
             ClipToBounds = true,
+            IsHitTestVisible = false,
             Children =
             {
-                new RemoteImage
-                {
-                    SourceUrl = card?.IconUrl,
-                    Width = MiniAppIconSize,
-                    Height = MiniAppIconSize,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Stretch = Stretch.UniformToFill,
-                    ClipToBounds = true,
-                    IsHitTestVisible = false,
-                },
+                appIcon,
                 new TextBlock
                 {
+                    Classes = { "msg-card-label" },
                     Text = appName,
-                    Width = Math.Max(1, contentWidth - MiniAppIconSize - 5),
-                    Height = MiniAppHeaderHeight,
+                    Width = Math.Max(1, contentWidth - MiniAppIconSize - MiniAppHeaderSpacing),
                     VerticalAlignment = VerticalAlignment.Center,
-                    FontSize = 12,
-                    Foreground = new SolidColorBrush(Color.FromRgb(146, 146, 146)),
                     TextTrimming = TextTrimming.CharacterEllipsis,
                     IsHitTestVisible = false,
                 },
@@ -1637,13 +1712,11 @@ public static class MessageInlineRenderer
 
         var titleBlock = new TextBlock
         {
+            Classes = { "msg-card-title" },
             Text = title,
             Width = contentWidth,
             Height = MiniAppTitleHeight,
-            Margin = new Thickness(0, MiniAppHeaderSpacing, 0, 0),
-            FontSize = 14,
-            LineHeight = 21,
-            Foreground = new SolidColorBrush(Color.FromRgb(28, 28, 28)),
+            Margin = new Thickness(0, MiniAppTitleTopMargin, 0, 0),
             TextWrapping = TextWrapping.Wrap,
             TextTrimming = TextTrimming.CharacterEllipsis,
             MaxLines = 2,
@@ -1655,7 +1728,7 @@ public static class MessageInlineRenderer
         var host = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 5,
+            Spacing = 6,
             Width = contentWidth,
             Height = MiniAppHostHeight,
             Margin = new Thickness(0, MiniAppHostTopMargin, 0, 0),
@@ -1666,112 +1739,59 @@ public static class MessageInlineRenderer
             {
                 new TextBlock
                 {
+                    Classes = { "msg-card-sub" },
                     Text = card?.HostName ?? string.Empty,
-                    MaxWidth = Math.Max(1, contentWidth - 30),
-                    Height = MiniAppHostHeight,
-                    FontSize = 12,
-                    Foreground = new SolidColorBrush(Color.FromRgb(80, 80, 80)),
+                    MaxWidth = Math.Max(1, contentWidth - 32),
+                    VerticalAlignment = VerticalAlignment.Center,
                     TextTrimming = TextTrimming.CharacterEllipsis,
                     IsHitTestVisible = false,
                 },
-                new Border
-                {
-                    Padding = new Thickness(3, 0),
-                    Height = 14,
-                    CornerRadius = new CornerRadius(2),
-                    BorderBrush = new SolidColorBrush(Color.FromRgb(255, 91, 151)),
-                    BorderThickness = new Thickness(1),
-                    VerticalAlignment = VerticalAlignment.Center,
-                    IsHitTestVisible = false,
-                    Child = new TextBlock
-                    {
-                        Text = "UP",
-                        FontSize = 9,
-                        Foreground = new SolidColorBrush(Color.FromRgb(255, 91, 151)),
-                        VerticalAlignment = VerticalAlignment.Center,
-                        IsHitTestVisible = false,
-                    },
-                },
+                CreateBrandBadge("UP", "up"),
             },
         };
         Grid.SetRow(host, 2);
 
+        // 小程序预览图自带画好的播放键, 不再叠加任何东西
         var preview = new Border
         {
+            Classes = { "msg-miniapp-preview" },
             Width = contentWidth,
             Height = MiniAppPreviewHeight,
             Margin = new Thickness(0, MiniAppPreviewTopMargin, 0, 0),
-            CornerRadius = new CornerRadius(4),
-            Background = new SolidColorBrush(Color.FromRgb(242, 243, 245)),
             ClipToBounds = true,
             IsHitTestVisible = false,
-            Child = new Grid
+            Child = new RemoteImage
             {
+                SourceUrl = card?.PreviewUrl,
                 Width = contentWidth,
                 Height = MiniAppPreviewHeight,
+                Stretch = Stretch.UniformToFill,
                 IsHitTestVisible = false,
-                Children =
-                {
-                    new RemoteImage
-                    {
-                        SourceUrl = card?.PreviewUrl,
-                        Width = contentWidth,
-                        Height = MiniAppPreviewHeight,
-                        Stretch = Stretch.UniformToFill,
-                        IsHitTestVisible = false,
-                    },
-                    CreateMiniAppPlayOverlay(),
-                },
             },
         };
         Grid.SetRow(preview, 3);
 
-        var separator = new Border
-        {
-            Height = ForwardedCardSeparatorHeight,
-            Margin = new Thickness(0, MiniAppFooterTopMargin, 0, 0),
-            Background = new SolidColorBrush(Color.FromRgb(235, 235, 235)),
-            IsHitTestVisible = false,
-        };
+        var separator = CreateCardDivider(CardSeparatorTopMargin);
         Grid.SetRow(separator, 4);
 
         var footer = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 5,
+            Spacing = 6,
             Width = contentWidth,
             Height = MiniAppFooterHeight,
-            Margin = new Thickness(0, MiniAppFooterSpacing, 0, 0),
-            ClipToBounds = true,
+            Margin = new Thickness(0, CardFooterTopMargin, 0, 0),
+            // 不裁剪: 标记和这一行一样高 (16), 缩放后取整时标记的底边框正好落在裁剪线上被切掉
+            ClipToBounds = false,
             IsHitTestVisible = false,
             Children =
             {
-                new Border
-                {
-                    Width = 16,
-                    Height = 14,
-                    CornerRadius = new CornerRadius(3),
-                    BorderBrush = new SolidColorBrush(Color.FromRgb(30, 160, 230)),
-                    BorderThickness = new Thickness(1),
-                    VerticalAlignment = VerticalAlignment.Center,
-                    IsHitTestVisible = false,
-                    Child = new TextBlock
-                    {
-                        Text = "QQ",
-                        FontSize = 7,
-                        Foreground = new SolidColorBrush(Color.FromRgb(30, 160, 230)),
-                        HorizontalAlignment = HorizontalAlignment.Center,
-                        VerticalAlignment = VerticalAlignment.Center,
-                        IsHitTestVisible = false,
-                    },
-                },
+                CreateBrandBadge("QQ", "qq"),
                 new TextBlock
                 {
+                    Classes = { "msg-card-label" },
                     Text = "QQ小程序",
-                    Width = Math.Max(1, contentWidth - 21),
-                    Height = MiniAppFooterHeight,
-                    FontSize = 12,
-                    Foreground = new SolidColorBrush(Color.FromRgb(146, 146, 146)),
+                    VerticalAlignment = VerticalAlignment.Center,
                     TextTrimming = TextTrimming.CharacterEllipsis,
                     IsHitTestVisible = false,
                 },
@@ -1779,31 +1799,23 @@ public static class MessageInlineRenderer
         };
         Grid.SetRow(footer, 5);
 
-        var control = new Border
+        var hasJumpUrl = !string.IsNullOrWhiteSpace(card?.JumpUrl);
+        var control = CreateCard(media, interactive: hasJumpUrl);
+        control.Cursor = hasJumpUrl ? new Cursor(StandardCursorType.Hand) : null;
+        control.DataContext = media.Segment;
+        control.Child = new Grid
         {
-            Width = media.Width,
-            Height = media.Height,
-            Margin = new Thickness(0),
-            Padding = MiniAppCardPadding,
-            Background = Brushes.Transparent,
-            CornerRadius = new CornerRadius(6),
+            Width = contentWidth,
             ClipToBounds = true,
-            Cursor = string.IsNullOrWhiteSpace(card?.JumpUrl) ? null : new Cursor(StandardCursorType.Hand),
-            DataContext = media.Segment,
-            Child = new Grid
+            RowDefinitions = RowDefinitions.Parse("Auto,Auto,Auto,Auto,Auto,Auto"),
+            Children =
             {
-                Width = contentWidth,
-                ClipToBounds = true,
-                RowDefinitions = RowDefinitions.Parse("Auto,Auto,Auto,Auto,Auto,Auto"),
-                Children =
-                {
-                    header,
-                    titleBlock,
-                    host,
-                    preview,
-                    separator,
-                    footer,
-                },
+                header,
+                titleBlock,
+                host,
+                preview,
+                separator,
+                footer,
             },
         };
 
@@ -1813,25 +1825,18 @@ public static class MessageInlineRenderer
         return control;
     }
 
-    private static Control CreateMiniAppPlayOverlay()
+    private static Control CreateBrandBadge(string text, string brandClass)
     {
         return new Border
         {
-            Width = 44,
-            Height = 34,
-            CornerRadius = new CornerRadius(7),
-            Background = new SolidColorBrush(Color.FromArgb(210, 255, 255, 255)),
-            HorizontalAlignment = HorizontalAlignment.Center,
+            Classes = { "msg-brand-badge", brandClass },
             VerticalAlignment = VerticalAlignment.Center,
             IsHitTestVisible = false,
             Child = new TextBlock
             {
-                Text = "▶",
-                FontSize = 17,
-                Foreground = new SolidColorBrush(Color.FromRgb(255, 91, 151)),
+                Text = text,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(2, 0, 0, 1),
                 IsHitTestVisible = false,
             },
         };
@@ -1843,18 +1848,110 @@ public static class MessageInlineRenderer
             ? 0
             : MiniAppHostTopMargin + MiniAppHostHeight;
 
-        return MiniAppCardPadding.Top +
+        return CardChromeHeight +
                MiniAppHeaderHeight +
-               MiniAppHeaderSpacing +
+               MiniAppTitleTopMargin +
                MiniAppTitleHeight +
                hostHeight +
                MiniAppPreviewTopMargin +
                MiniAppPreviewHeight +
-               MiniAppFooterTopMargin +
-               ForwardedCardSeparatorHeight +
-               MiniAppFooterSpacing +
-               MiniAppFooterHeight +
-               MiniAppCardPadding.Bottom;
+               CardSeparatorTopMargin +
+               CardSeparatorHeight +
+               CardFooterTopMargin +
+               MiniAppFooterHeight;
+    }
+
+    /// <summary>
+    /// 各种富消息 (文件, 合并转发, 名片, 小程序) 所在的描边卡片.
+    /// 内边距和边框宽度在这里设置, 因为上面的卡片高度是按它们算的
+    /// </summary>
+    private static Border CreateCard(MessageMediaRun media, bool interactive)
+    {
+        var card = new Border
+        {
+            Classes = { "msg-card" },
+            Width = media.Width,
+            Height = media.Height,
+            Margin = new Thickness(0),
+            Padding = new Thickness(CardPadding),
+            BorderThickness = new Thickness(CardBorderThickness),
+            ClipToBounds = true,
+        };
+        if (interactive)
+            card.Classes.Add("interactive");
+
+        return card;
+    }
+
+    private static double GetCardContentWidth(double cardWidth)
+    {
+        return Math.Max(1, cardWidth - 2 * (CardPadding + CardBorderThickness));
+    }
+
+    private static Border CreateCardDivider(double topMargin)
+    {
+        return new Border
+        {
+            Classes = { "msg-card-divider" },
+            Height = CardSeparatorHeight,
+            Margin = new Thickness(0, topMargin, 0, 0),
+            IsHitTestVisible = false,
+        };
+    }
+
+    private static Control CreateCardFooter(string text, double width, double height, bool withChevron)
+    {
+        var label = new TextBlock
+        {
+            Classes = { "msg-card-label" },
+            Text = text,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            IsHitTestVisible = false,
+        };
+
+        var footer = new DockPanel
+        {
+            Width = width,
+            Height = height,
+            LastChildFill = true,
+            IsHitTestVisible = false,
+        };
+
+        if (withChevron)
+        {
+            var chevron = CreateSymbol(MaterialSymbolCodepoint.ChevronRight, CardChevronSize, "msg-card-chevron");
+            chevron.VerticalAlignment = VerticalAlignment.Center;
+            DockPanel.SetDock(chevron, Dock.Right);
+            footer.Children.Add(chevron);
+        }
+
+        footer.Children.Add(label);
+        return footer;
+    }
+
+    private static M3Symbol CreateSymbol(
+        MaterialSymbolCodepoint symbol,
+        double size,
+        string? styleClass = null,
+        double fill = 0)
+    {
+        // 用 M3E 的子类, `m3|MaterialSymbol` 选择器才能匹配. 只注册了 Rounded 字体系列
+        var control = new M3Symbol
+        {
+            Symbol = symbol,
+            Style = IconStyle.Rounded,
+            Fill = fill,
+            Width = size,
+            Height = size,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            IsHitTestVisible = false,
+        };
+        if (styleClass is not null)
+            control.Classes.Add(styleClass);
+
+        return control;
     }
 
     private static bool IsImageDisplayable(AvaQQMessageSegment segment)
@@ -1885,12 +1982,132 @@ public static class MessageInlineRenderer
         return (RoundDisplaySize(width * scale), RoundDisplaySize(height * scale));
     }
 
+    private static (double Width, double Height) LimitBrokenMediaSize(double width, double height)
+    {
+        var scale = Math.Min(1, Math.Min(BrokenImageMaxWidth / width, BrokenImageMaxHeight / height));
+        return (RoundDisplaySize(width * scale), RoundDisplaySize(height * scale));
+    }
+
     private static double RoundDisplaySize(double value)
     {
         return Math.Max(1, Math.Round(value, MidpointRounding.AwayFromZero));
     }
 
     private readonly record struct FaceMetrics(double FaceSize, double LineBoxSize, double BaselineOffset);
+}
+
+/// <summary>
+/// 让强调色 (链接, 警告, 语音按钮) 在任何背景上都看得清.
+/// 各配色方案在这点上差别很大: 2025 Vibrant 方案里自己的气泡 (PrimaryContainer) 在浅色模式下是中间色调,
+/// 深色模式下是浅色, Primary 和 Error 色的链接在上面会看不见. 和背景色调太接近的强调色会沿 tone 轴挪开,
+/// 保持色相和 (大部分) 彩度, 仍然看得出是同一种颜色
+/// </summary>
+internal static class MessageContrast
+{
+    // M3 的对比度按 tone 差值算: 40 约为 3:1, 50 约为 4.5:1
+    public const double TextMinToneDelta = 45;
+    public const double ShapeMinToneDelta = 40;
+    private const double ColorfulChroma = 16;
+    private const double AdjustedMinChroma = 48;
+
+    private static readonly Dictionary<(Color Accent, int BackdropTone, double MinDelta), Color> AccentCache = new();
+
+    /// <summary>
+    /// 画在 visual 背后的颜色: 最近一个有不透明纯色背景的祖先, 比如气泡
+    /// </summary>
+    public static Color? FindBackdrop(Visual visual)
+    {
+        foreach (var ancestor in visual.GetVisualAncestors())
+        {
+            var brush = ancestor switch
+            {
+                Border border => border.Background,
+                Panel panel => panel.Background,
+                Avalonia.Controls.Primitives.TemplatedControl templated => templated.Background,
+                _ => null,
+            };
+
+            if (brush is ISolidColorBrush { Color.A: > 0, Opacity: > 0 } solid)
+                return solid.Color;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// 在背景上看得清的强调色. 不知道背景时假定背景和文字颜色相反
+    /// </summary>
+    public static IBrush? ReadableAccent(IBrush? accent, Color? backdrop, IBrush? text, double minToneDelta = TextMinToneDelta)
+    {
+        if (accent is not ISolidColorBrush accentBrush)
+            return accent;
+
+        double backdropTone;
+        if (backdrop is { } backdropColor)
+            backdropTone = GetTone(backdropColor);
+        else if (text is ISolidColorBrush textBrush)
+            backdropTone = GetTone(textBrush.Color) < 50 ? 95 : 10;
+        else
+            return accent;
+
+        var color = ReadableAccent(accentBrush.Color, backdropTone, minToneDelta);
+        return color == accentBrush.Color
+            ? accent
+            : new ImmutableSolidColorBrush(color, accentBrush.Opacity);
+    }
+
+    private static Color ReadableAccent(Color accent, double backdropTone, double minToneDelta)
+    {
+        var key = (accent, (int)Math.Round(backdropTone), minToneDelta);
+        if (AccentCache.TryGetValue(key, out var cached))
+            return cached;
+
+        var hct = ToHct(accent);
+        var result = accent;
+        if (Math.Abs(hct.Tone - backdropTone) < minToneDelta)
+        {
+            // 有余地时留在强调色原来所在的一侧 (比背景深或浅), 否则挪到另一侧
+            var darker = backdropTone - minToneDelta;
+            var lighter = backdropTone + minToneDelta;
+            var target = hct.Tone <= backdropTone
+                ? darker >= 0 ? darker : Math.Min(100, lighter)
+                : lighter <= 100 ? lighter : Math.Max(0, darker);
+
+            // 调深或调浅会让颜色变淡, 给鲜艳的强调色补回饱和度
+            var chroma = hct.Chroma >= ColorfulChroma ? Math.Max(hct.Chroma, AdjustedMinChroma) : hct.Chroma;
+            result = FromHct(hct.Hue, chroma, target, accent.A);
+        }
+
+        AccentCache[key] = result;
+        return result;
+    }
+
+    /// <summary>
+    /// 画在填充形状上的图标, 会和填充色混在一起时挪到 tone 轴的另一端
+    /// </summary>
+    public static IBrush? ReadableGlyph(IBrush? glyph, IBrush? fill)
+    {
+        if (glyph is not ISolidColorBrush glyphBrush || fill is not ISolidColorBrush fillBrush)
+            return glyph;
+
+        var glyphHct = ToHct(glyphBrush.Color);
+        var fillTone = GetTone(fillBrush.Color);
+        if (Math.Abs(glyphHct.Tone - fillTone) >= TextMinToneDelta)
+            return glyph;
+
+        var color = FromHct(glyphHct.Hue, glyphHct.Chroma, fillTone < 50 ? 98 : 10, glyphBrush.Color.A);
+        return new ImmutableSolidColorBrush(color, glyphBrush.Opacity);
+    }
+
+    private static double GetTone(Color color) => ToHct(color).Tone;
+
+    private static Hct ToHct(Color color) => Hct.From(new ArgbColor(255, color.R, color.G, color.B));
+
+    private static Color FromHct(double hue, double chroma, double tone, byte alpha)
+    {
+        var argb = Hct.From(hue, chroma, tone).ToArgb();
+        return Color.FromArgb(alpha, argb.Red, argb.Green, argb.Blue);
+    }
 }
 
 public sealed class MessageRenderDocument
@@ -2016,27 +2233,38 @@ public sealed record MessageRenderRun(
     MessageRenderRunKind Kind,
     int Start,
     string Text,
-    IBrush? Foreground,
+    MessageRenderRunTone Tone,
     bool IsLink,
     bool UsesEmojiFont,
     MessageMediaRun? Media)
 {
     public int Length => Kind == MessageRenderRunKind.Text ? Text.Length : 1;
 
-    public static MessageRenderRun CreateText(int start, string text, IBrush? foreground, bool isLink)
+    public static MessageRenderRun CreateText(int start, string text, MessageRenderRunTone tone, bool isLink)
     {
-        return new MessageRenderRun(MessageRenderRunKind.Text, start, text, foreground, isLink, false, null);
+        return new MessageRenderRun(MessageRenderRunKind.Text, start, text, tone, isLink, false, null);
     }
 
-    public static MessageRenderRun CreateEmojiText(int start, string text, IBrush? foreground, bool isLink)
+    public static MessageRenderRun CreateEmojiText(int start, string text, MessageRenderRunTone tone, bool isLink)
     {
-        return new MessageRenderRun(MessageRenderRunKind.Text, start, text, foreground, isLink, true, null);
+        return new MessageRenderRun(MessageRenderRunKind.Text, start, text, tone, isLink, true, null);
     }
 
     public static MessageRenderRun CreateMedia(MessageMediaRun media)
     {
-        return new MessageRenderRun(MessageRenderRunKind.Media, media.Start, MessageInlineRenderer.PlaceholderChar.ToString(), null, false, false, media);
+        return new MessageRenderRun(MessageRenderRunKind.Media, media.Start, MessageInlineRenderer.PlaceholderChar.ToString(), MessageRenderRunTone.Default, false, false, media);
     }
+}
+
+/// <summary>
+/// 文字段的颜色角色. 控件排版时才把它映射到主题画刷 (LinkForeground, WarningForeground),
+/// 所以换主题后文档仍然有效
+/// </summary>
+public enum MessageRenderRunTone
+{
+    Default,
+    Link,
+    Warning,
 }
 
 public enum MessageRenderRunKind

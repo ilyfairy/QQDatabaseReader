@@ -1,306 +1,554 @@
-<Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:vm="using:QQDatabaseExplorer.ViewModels"
-        mc:Ignorable="d"
-        Width="720"
-        Height="560"
-        x:Class="QQDatabaseExplorer.OpenDatabaseDialog"
-        Title="打开数据库"
-        x:DataType="vm:OpenDatabaseDialogViewModel"
-        WindowStartupLocation="CenterOwner">
+<UserControl
+    x:Class="QQDatabaseExplorer.OpenDatabaseDialog"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="using:QQDatabaseExplorer"
+    xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:sym="using:MaterialSymbols"
+    xmlns:vm="using:QQDatabaseExplorer.ViewModels"
+    MaxHeight="688"
+    d:DesignWidth="720"
+    x:DataType="vm:OpenDatabaseDialogViewModel"
+    mc:Ignorable="d">
+    <!--
+        由 DialogService 放在不带内边距的 dialog-surface 里 (宽 720), 边距由这里给:
+        字段区在标题和按钮之间滚动, 滚动条叠在右边距上, 不压住输入框
+    -->
 
-    <Border Padding="12">
-        <Grid RowDefinitions="* Auto">
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <Border Padding="0,0,18,0">
-                <StackPanel Orientation="Vertical" Spacing="10">
-                    <DockPanel>
-                        <TextBlock Width="152" Text="类型:" VerticalAlignment="Center" />
-                        <ComboBox
-                            Width="180"
-                            ItemsSource="{Binding PlatformTypes}"
-                            DisplayMemberBinding="{Binding Value}"
-                            SelectedValueBinding="{Binding Key}"
-                            SelectedValue="{Binding PlatformType}" />
-                    </DockPanel>
+    <UserControl.Resources>
+        <!--  输入框的辅助文字按拉伸后的实际宽度换行  -->
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <m3:MaterialResource>
+                    <local:FullWidthTextFieldTokenSource />
+                </m3:MaterialResource>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
 
-                    <StackPanel
-                        Orientation="Vertical"
-                        Spacing="8"
-                        IsVisible="{Binding IsNtPlatform}">
-                        <DockPanel ToolTip.Tip="nt_msg.db">
-                            <TextBlock Width="152" Text="nt_msg.db:" VerticalAlignment="Center" />
-                            <Button
-                                DockPanel.Dock="Right"
-                                Margin="8,0,0,0"
-                                Content="选择"
-                                Tag="nt_msg.db"
-                                Click="PickNtMessageDbButton_Click" />
-                            <TextBox Text="{Binding NtMessageDbPath}" />
-                        </DockPanel>
-                        <DockPanel ToolTip.Tip="nt_msg.db 密钥">
-                            <TextBlock Width="152" Text="密钥:" VerticalAlignment="Center" />
-                            <TextBox Text="{Binding Key}" />
-                        </DockPanel>
-                        <DockPanel ToolTip.Tip="{Binding HmacAlgorithmToolTip}">
-                            <TextBlock Width="152" Text="HMAC 算法:" VerticalAlignment="Center" />
+    <Grid RowDefinitions="Auto,*,Auto">
+        <TextBlock
+            Margin="20,20,20,8"
+            Classes="dialog-title"
+            Text="{Binding DialogTitle}" />
+
+        <!--  ===== 字段 =====  -->
+        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="20,8,20,8" Spacing="16">
+                <!--  平台; 选项的平台图标放在菜单自带的图标列里, 所有选项按同一列对齐; 选中项只用底色高亮, 不加对勾  -->
+                <ComboBox
+                    x:Name="PlatformCombo"
+                    Classes="db-field"
+                    ItemsSource="{Binding PlatformOptions}"
+                    SelectedValue="{Binding PlatformType}"
+                    SelectedValueBinding="{Binding Type}"
+                    Theme="{StaticResource MaterialOutlinedComboBoxTheme}"
+                    m3:MaterialComboBox.Label="平台"
+                    m3:MaterialComboBox.LeadingIcon="{Binding $self.((vm:DatabasePlatformOption)SelectedItem).Icon}">
+                    <m3:MaterialComboBox.LeadingIconTemplate>
+                        <DataTemplate x:DataType="sym:MaterialSymbolCodepoint">
+                            <m3:MaterialSymbol Symbol="{Binding}" />
+                        </DataTemplate>
+                    </m3:MaterialComboBox.LeadingIconTemplate>
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:DatabasePlatformOption">
+                            <TextBlock VerticalAlignment="Center" Text="{Binding Name}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                    <ComboBox.Styles>
+                        <Style x:DataType="vm:DatabasePlatformOption" Selector="ComboBoxItem">
+                            <Setter Property="m3:MenuAppearance.SupportingText" Value="{Binding Description}" />
+                            <Setter Property="m3:MenuAppearance.LeadingIcon" Value="{Binding Icon}" />
+                            <Setter Property="m3:MenuAppearance.ShowDefaultSelectionIndicator" Value="False" />
+                            <Setter Property="m3:MenuAppearance.LeadingIconTemplate">
+                                <DataTemplate x:DataType="sym:MaterialSymbolCodepoint">
+                                    <m3:MaterialSymbol Symbol="{Binding}" />
+                                </DataTemplate>
+                            </Setter>
+                        </Style>
+                    </ComboBox.Styles>
+                </ComboBox>
+
+                <!--  QQNT 和安卓 QQNT 大部分字段相同  -->
+                <StackPanel IsVisible="{Binding IsNtPlatform}" Spacing="20">
+                    <StackPanel Classes="form-group">
+                        <TextBlock Classes="form-section" Text="消息数据库" />
+                        <TextBox
+                            Classes="field db-field"
+                            Text="{Binding NtMessageDbPath}"
+                            Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                            m3:MaterialTextField.Label="nt_msg.db"
+                            m3:MaterialTextField.SupportingText="选好后会自动填写同一目录的其他数据库">
+                            <m3:MaterialTextField.TrailingIcon>
+                                <m3:IconButton
+                                    Classes="xsmall"
+                                    Click="PickNtMessageDbButton_Click"
+                                    Symbol="FileOpen"
+                                    ToolTip.Tip="选择文件" />
+                            </m3:MaterialTextField.TrailingIcon>
+                        </TextBox>
+                        <Grid ColumnDefinitions="*,200" ColumnSpacing="12">
+                            <TextBox
+                                Classes="field db-field key"
+                                Text="{Binding Key}"
+                                Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                                m3:MaterialTextField.Label="密钥"
+                                m3:MaterialTextField.SupportingText="{Binding NtKeySupportingText}" />
                             <ComboBox
-                                Width="180"
-                                ItemsSource="{Binding HmacAlgorithms}"
+                                Grid.Column="1"
+                                Classes="db-field"
                                 DisplayMemberBinding="{Binding Value}"
+                                ItemsSource="{Binding HmacAlgorithms}"
+                                SelectedValue="{Binding CipherHmacAlgorithm}"
                                 SelectedValueBinding="{Binding Key}"
-                                SelectedValue="{Binding CipherHmacAlgorithm}" />
-                        </DockPanel>
-                        <DockPanel ToolTip.Tip="group_info.db">
-                            <TextBlock Width="152" Text="group_info.db:" VerticalAlignment="Center" />
-                            <Button
-                                DockPanel.Dock="Right"
-                                Margin="8,0,0,0"
-                                Content="选择"
-                                Tag="group_info.db"
-                                Click="PickNtGroupInfoDbButton_Click" />
-                            <TextBox Text="{Binding NtGroupInfoDbPath}" />
-                        </DockPanel>
-                        <DockPanel ToolTip.Tip="group_info.db 密钥">
-                            <TextBlock Width="152" Text="密钥:" VerticalAlignment="Center" />
-                            <TextBox Text="{Binding GroupInfoDbKey}" />
-                        </DockPanel>
-                        <DockPanel ToolTip.Tip="profile_info.db">
-                            <TextBlock Width="152" Text="profile_info.db:" VerticalAlignment="Center" />
-                            <Button
-                                DockPanel.Dock="Right"
-                                Margin="8,0,0,0"
-                                Content="选择"
-                                Tag="profile_info.db"
-                                Click="PickNtProfileInfoDbButton_Click" />
-                            <TextBox Text="{Binding NtProfileInfoDbPath}" />
-                        </DockPanel>
-                        <DockPanel ToolTip.Tip="profile_info.db 密钥">
-                            <TextBlock Width="152" Text="密钥:" VerticalAlignment="Center" />
-                            <TextBox Text="{Binding ProfileInfoDbKey}" />
-                        </DockPanel>
-                        <DockPanel ToolTip.Tip="group_msg_fts.db">
-                            <TextBlock Width="152" Text="group_msg_fts.db:" VerticalAlignment="Center" />
-                            <Button
-                                DockPanel.Dock="Right"
-                                Margin="8,0,0,0"
-                                Content="选择"
-                                Tag="group_msg_fts.db"
-                                Click="PickNtGroupMessageFtsDbButton_Click" />
-                            <TextBox Text="{Binding NtGroupMessageFtsDbPath}" />
-                        </DockPanel>
-                        <DockPanel ToolTip.Tip="group_msg_fts.db 密钥">
-                            <TextBlock Width="152" Text="密钥:" VerticalAlignment="Center" />
-                            <TextBox Text="{Binding GroupMessageFtsDbKey}" />
-                        </DockPanel>
-                        <DockPanel ToolTip.Tip="buddy_msg_fts.db，用于搜索私聊消息">
-                            <TextBlock Width="152" Text="buddy_msg_fts.db:" VerticalAlignment="Center" />
-                            <Button
-                                DockPanel.Dock="Right"
-                                Margin="8,0,0,0"
-                                Content="选择"
-                                Tag="buddy_msg_fts.db"
-                                Click="PickNtBuddyMessageFtsDbButton_Click" />
-                            <TextBox Text="{Binding NtBuddyMessageFtsDbPath}" />
-                        </DockPanel>
-                        <DockPanel ToolTip.Tip="buddy_msg_fts.db 密钥">
-                            <TextBlock Width="152" Text="密钥:" VerticalAlignment="Center" />
-                            <TextBox Text="{Binding BuddyMessageFtsDbKey}" />
-                        </DockPanel>
-                        <DockPanel ToolTip.Tip="{Binding NtDataPathToolTip}">
-                            <TextBlock Width="152" Text="{Binding NtDataPathLabel}" VerticalAlignment="Center" />
-                            <Button
-                                DockPanel.Dock="Right"
-                                Margin="8,0,0,0"
-                                Content="选择"
-                                Click="PickNtDataPathButton_Click" />
-                            <Grid>
-                                <TextBox Text="{Binding NtDataPath}" IsVisible="{Binding IsQQNT}" />
-                                <TextBox Text="{Binding MobileQQPath}" IsVisible="{Binding IsAndroidQQNT}" />
-                            </Grid>
-                        </DockPanel>
-                        <DockPanel
-                            ToolTip.Tip="chatpic 目录，用于读取 Android QQ 本地图片"
+                                Theme="{StaticResource MaterialOutlinedComboBoxTheme}"
+                                m3:MaterialComboBox.Label="HMAC 算法"
+                                m3:MaterialComboBox.SupportingText="按数据库头部自动检测" />
+                        </Grid>
+                        <Grid
+                            ColumnDefinitions="*,200"
+                            ColumnSpacing="12"
                             IsVisible="{Binding IsAndroidQQNT}">
-                            <TextBlock Width="152" Text="chatpic:" VerticalAlignment="Center" />
-                            <Button
-                                DockPanel.Dock="Right"
-                                Margin="8,0,0,0"
-                                Content="选择"
-                                Click="PickAndroidQQNtChatPicPathButton_Click" />
-                            <TextBox Text="{Binding ChatPicPath}" />
-                        </DockPanel>
+                            <TextBox
+                                Classes="field db-field key"
+                                Text="{Binding NtUid}"
+                                Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                                m3:MaterialTextField.Label="NtUid"
+                                m3:MaterialTextField.SupportingText="files/uid 里的文件名是 QQ号###u_xxx, 填 ### 后面的 u_xxx" />
+                            <TextBox
+                                Grid.Column="1"
+                                Classes="field db-field key"
+                                Text="{Binding Rand}"
+                                Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                                m3:MaterialTextField.Label="Rand"
+                                m3:MaterialTextField.SupportingText="从数据库头部读取" />
+                        </Grid>
                     </StackPanel>
 
-                    <StackPanel
-                        Orientation="Vertical"
-                        Spacing="8"
-                        IsVisible="{Binding IsAndroidQQNT}">
-                        <DockPanel ToolTip.Tip="{Binding NtUidToolTip}">
-                            <TextBlock Width="152" Text="NtUid:" VerticalAlignment="Center" />
-                            <TextBox Text="{Binding NtUid}" />
-                        </DockPanel>
-                        <DockPanel ToolTip.Tip="可以自动从数据库头部获取">
-                            <TextBlock Width="152" Text="Rand:" VerticalAlignment="Center" />
-                            <TextBox Text="{Binding Rand}" />
-                        </DockPanel>
-                    </StackPanel>
+                    <!--  group_info, profile_info 和两个搜索库通常和 nt_msg.db 在同一目录, 会自动填写  -->
+                    <Expander Margin="-16,-4,-16,-4" Padding="16,0,16,8">
+                        <Expander.Header>
+                            <StackPanel Spacing="2">
+                                <TextBlock Classes="form-section" Text="更多数据库" />
+                                <TextBlock Classes="sub" Text="{Binding NtExtraDatabaseSummary}" />
+                            </StackPanel>
+                        </Expander.Header>
+                        <StackPanel Margin="0,8,0,0" Classes="form-group">
+                            <Grid ColumnDefinitions="*,200" ColumnSpacing="12">
+                                <TextBox
+                                    Classes="field db-field"
+                                    Text="{Binding NtGroupInfoDbPath}"
+                                    Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                                    m3:MaterialTextField.Label="group_info.db"
+                                    m3:MaterialTextField.SupportingText="群资料">
+                                    <m3:MaterialTextField.TrailingIcon>
+                                        <m3:IconButton
+                                            Classes="xsmall"
+                                            Click="PickNtGroupInfoDbButton_Click"
+                                            Symbol="FileOpen"
+                                            ToolTip.Tip="选择文件" />
+                                    </m3:MaterialTextField.TrailingIcon>
+                                </TextBox>
+                                <TextBox
+                                    Grid.Column="1"
+                                    Classes="field db-field key"
+                                    Text="{Binding GroupInfoDbKey}"
+                                    Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                                    m3:MaterialTextField.Label="密钥" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,200" ColumnSpacing="12">
+                                <TextBox
+                                    Classes="field db-field"
+                                    Text="{Binding NtProfileInfoDbPath}"
+                                    Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                                    m3:MaterialTextField.Label="profile_info.db"
+                                    m3:MaterialTextField.SupportingText="好友资料">
+                                    <m3:MaterialTextField.TrailingIcon>
+                                        <m3:IconButton
+                                            Classes="xsmall"
+                                            Click="PickNtProfileInfoDbButton_Click"
+                                            Symbol="FileOpen"
+                                            ToolTip.Tip="选择文件" />
+                                    </m3:MaterialTextField.TrailingIcon>
+                                </TextBox>
+                                <TextBox
+                                    Grid.Column="1"
+                                    Classes="field db-field key"
+                                    Text="{Binding ProfileInfoDbKey}"
+                                    Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                                    m3:MaterialTextField.Label="密钥" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,200" ColumnSpacing="12">
+                                <TextBox
+                                    Classes="field db-field"
+                                    Text="{Binding NtGroupMessageFtsDbPath}"
+                                    Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                                    m3:MaterialTextField.Label="group_msg_fts.db"
+                                    m3:MaterialTextField.SupportingText="搜索群消息">
+                                    <m3:MaterialTextField.TrailingIcon>
+                                        <m3:IconButton
+                                            Classes="xsmall"
+                                            Click="PickNtGroupMessageFtsDbButton_Click"
+                                            Symbol="FileOpen"
+                                            ToolTip.Tip="选择文件" />
+                                    </m3:MaterialTextField.TrailingIcon>
+                                </TextBox>
+                                <TextBox
+                                    Grid.Column="1"
+                                    Classes="field db-field key"
+                                    Text="{Binding GroupMessageFtsDbKey}"
+                                    Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                                    m3:MaterialTextField.Label="密钥" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,200" ColumnSpacing="12">
+                                <TextBox
+                                    Classes="field db-field"
+                                    Text="{Binding NtBuddyMessageFtsDbPath}"
+                                    Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                                    m3:MaterialTextField.Label="buddy_msg_fts.db"
+                                    m3:MaterialTextField.SupportingText="搜索私聊消息">
+                                    <m3:MaterialTextField.TrailingIcon>
+                                        <m3:IconButton
+                                            Classes="xsmall"
+                                            Click="PickNtBuddyMessageFtsDbButton_Click"
+                                            Symbol="FileOpen"
+                                            ToolTip.Tip="选择文件" />
+                                    </m3:MaterialTextField.TrailingIcon>
+                                </TextBox>
+                                <TextBox
+                                    Grid.Column="1"
+                                    Classes="field db-field key"
+                                    Text="{Binding BuddyMessageFtsDbKey}"
+                                    Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                                    m3:MaterialTextField.Label="密钥" />
+                            </Grid>
+                        </StackPanel>
+                    </Expander>
 
-                    <StackPanel
-                        Orientation="Vertical"
-                        Spacing="8"
-                        IsVisible="{Binding IsAndroidMobileQQ}">
-                        <DockPanel ToolTip.Tip="com.tencent.mobileqq 数据目录">
-                            <TextBlock Width="152" Text="数据目录:" VerticalAlignment="Center" />
-                            <Button
-                                DockPanel.Dock="Right"
-                                Margin="8,0,0,0"
-                                Content="选择"
-                                Click="PickAndroidMobileQQRootPathButton_Click" />
-                            <TextBox Text="{Binding AndroidMobileQQRootPath}" />
-                        </DockPanel>
-                        <DockPanel ToolTip.Tip="当前账号 QQ">
-                            <TextBlock Width="152" Text="账号QQ:" VerticalAlignment="Center" />
-                            <TextBox Text="{Binding AndroidMobileQQSelfUin}" />
-                        </DockPanel>
-                        <DockPanel ToolTip.Tip="MobileQQ 目录，用于后续读取本地媒体文件">
-                            <TextBlock Width="152" Text="MobileQQ:" VerticalAlignment="Center" />
-                            <Button
-                                DockPanel.Dock="Right"
-                                Margin="8,0,0,0"
-                                Content="选择"
-                                Click="PickAndroidMobileQQMediaPathButton_Click" />
-                            <TextBox Text="{Binding AndroidMobileQQMediaPath}" />
-                        </DockPanel>
-                        <DockPanel ToolTip.Tip="chatpic 目录，用于读取本地图片">
-                            <TextBlock Width="152" Text="chatpic:" VerticalAlignment="Center" />
-                            <Button
-                                DockPanel.Dock="Right"
-                                Margin="8,0,0,0"
-                                Content="选择"
-                                Click="PickAndroidMobileQQChatPicPathButton_Click" />
-                            <TextBox Text="{Binding AndroidMobileQQChatPicPath}" />
-                        </DockPanel>
+                    <StackPanel Classes="form-group">
+                        <TextBlock Classes="form-section" Text="媒体" />
+                        <TextBox
+                            Classes="field db-field"
+                            IsVisible="{Binding IsQQNT}"
+                            Text="{Binding NtDataPath}"
+                            Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                            m3:MaterialTextField.Label="nt_data 目录"
+                            m3:MaterialTextField.SupportingText="用于读取本地图片和图片表情">
+                            <m3:MaterialTextField.TrailingIcon>
+                                <m3:IconButton
+                                    Classes="xsmall"
+                                    Click="PickNtDataPathButton_Click"
+                                    Symbol="FolderOpen"
+                                    ToolTip.Tip="选择目录" />
+                            </m3:MaterialTextField.TrailingIcon>
+                        </TextBox>
+                        <TextBox
+                            Classes="field db-field"
+                            IsVisible="{Binding IsAndroidQQNT}"
+                            Text="{Binding MobileQQPath}"
+                            Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                            m3:MaterialTextField.Label="MobileQQ 目录"
+                            m3:MaterialTextField.SupportingText="用于读取本地媒体文件">
+                            <m3:MaterialTextField.TrailingIcon>
+                                <m3:IconButton
+                                    Classes="xsmall"
+                                    Click="PickNtDataPathButton_Click"
+                                    Symbol="FolderOpen"
+                                    ToolTip.Tip="选择目录" />
+                            </m3:MaterialTextField.TrailingIcon>
+                        </TextBox>
+                        <TextBox
+                            Classes="field db-field"
+                            IsVisible="{Binding IsAndroidQQNT}"
+                            Text="{Binding ChatPicPath}"
+                            Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                            m3:MaterialTextField.Label="chatpic 目录"
+                            m3:MaterialTextField.SupportingText="用于读取本地图片">
+                            <m3:MaterialTextField.TrailingIcon>
+                                <m3:IconButton
+                                    Classes="xsmall"
+                                    Click="PickAndroidQQNtChatPicPathButton_Click"
+                                    Symbol="FolderOpen"
+                                    ToolTip.Tip="选择目录" />
+                            </m3:MaterialTextField.TrailingIcon>
+                        </TextBox>
                     </StackPanel>
+                </StackPanel>
 
-                    <StackPanel
-                        Orientation="Vertical"
-                        Spacing="8"
-                        IsVisible="{Binding IsWeCom}">
-                        <DockPanel ToolTip.Tip="企业微信账号目录 Data 文件夹里的 message.db">
-                            <TextBlock Width="152" Text="message.db:" VerticalAlignment="Center" />
+                <!--  旧版安卓 QQ: 应用数据目录里有数据库和密钥文件  -->
+                <StackPanel IsVisible="{Binding IsAndroidMobileQQ}" Spacing="20">
+                    <StackPanel Classes="form-group">
+                        <TextBlock Classes="form-section" Text="数据" />
+                        <TextBox
+                            Classes="field db-field"
+                            Text="{Binding AndroidMobileQQRootPath}"
+                            Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                            m3:MaterialTextField.Label="数据目录"
+                            m3:MaterialTextField.SupportingText="com.tencent.mobileqq 目录, 里面有 databases 和 files">
+                            <m3:MaterialTextField.TrailingIcon>
+                                <m3:IconButton
+                                    Classes="xsmall"
+                                    Click="PickAndroidMobileQQRootPathButton_Click"
+                                    Symbol="FolderOpen"
+                                    ToolTip.Tip="选择目录" />
+                            </m3:MaterialTextField.TrailingIcon>
+                        </TextBox>
+                        <TextBox
+                            Width="320"
+                            HorizontalAlignment="Left"
+                            Classes="field db-field"
+                            Text="{Binding AndroidMobileQQSelfUin}"
+                            Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                            m3:MaterialTextField.Label="账号 QQ 号"
+                            m3:MaterialTextField.SupportingText="要打开的账号, 也用来把自己发的消息显示在右边" />
+                    </StackPanel>
+                    <StackPanel Classes="form-group">
+                        <TextBlock Classes="form-section" Text="媒体" />
+                        <TextBox
+                            Classes="field db-field"
+                            Text="{Binding AndroidMobileQQMediaPath}"
+                            Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                            m3:MaterialTextField.Label="MobileQQ 目录"
+                            m3:MaterialTextField.SupportingText="用于读取本地媒体文件">
+                            <m3:MaterialTextField.TrailingIcon>
+                                <m3:IconButton
+                                    Classes="xsmall"
+                                    Click="PickAndroidMobileQQMediaPathButton_Click"
+                                    Symbol="FolderOpen"
+                                    ToolTip.Tip="选择目录" />
+                            </m3:MaterialTextField.TrailingIcon>
+                        </TextBox>
+                        <TextBox
+                            Classes="field db-field"
+                            Text="{Binding AndroidMobileQQChatPicPath}"
+                            Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                            m3:MaterialTextField.Label="chatpic 目录"
+                            m3:MaterialTextField.SupportingText="用于读取本地图片">
+                            <m3:MaterialTextField.TrailingIcon>
+                                <m3:IconButton
+                                    Classes="xsmall"
+                                    Click="PickAndroidMobileQQChatPicPathButton_Click"
+                                    Symbol="FolderOpen"
+                                    ToolTip.Tip="选择目录" />
+                            </m3:MaterialTextField.TrailingIcon>
+                        </TextBox>
+                    </StackPanel>
+                </StackPanel>
+
+                <!--  PCQQ  -->
+                <StackPanel IsVisible="{Binding IsPCQQ}" Spacing="20">
+                    <StackPanel Classes="form-group">
+                        <TextBlock Classes="form-section" Text="消息数据库" />
+                        <Grid ColumnDefinitions="*,200" ColumnSpacing="12">
+                            <TextBox
+                                Classes="field db-field"
+                                Text="{Binding PCQQMessageDbPath}"
+                                Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                                m3:MaterialTextField.Label="Msg3.0.db"
+                                m3:MaterialTextField.SupportingText="选好后会自动填写 Info.db 和数据目录">
+                                <m3:MaterialTextField.TrailingIcon>
+                                    <m3:IconButton
+                                        Classes="xsmall"
+                                        Click="PickPCQQMessageDbButton_Click"
+                                        Symbol="FileOpen"
+                                        ToolTip.Tip="选择文件" />
+                                </m3:MaterialTextField.TrailingIcon>
+                            </TextBox>
+                            <TextBox
+                                Grid.Column="1"
+                                Classes="field db-field key"
+                                Text="{Binding Key}"
+                                Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                                m3:MaterialTextField.Label="密钥" />
+                        </Grid>
+                    </StackPanel>
+                    <StackPanel Classes="form-group">
+                        <TextBlock Classes="form-section" Text="群资料" />
+                        <Grid ColumnDefinitions="*,200" ColumnSpacing="12">
+                            <TextBox
+                                Classes="field db-field"
+                                Text="{Binding PCQQInfoDbPath}"
+                                Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                                m3:MaterialTextField.Label="Info.db"
+                                m3:MaterialTextField.SupportingText="用于读取真实群号和群名">
+                                <m3:MaterialTextField.TrailingIcon>
+                                    <m3:IconButton
+                                        Classes="xsmall"
+                                        Click="PickPCQQInfoDbButton_Click"
+                                        Symbol="FileOpen"
+                                        ToolTip.Tip="选择文件" />
+                                </m3:MaterialTextField.TrailingIcon>
+                            </TextBox>
+                            <TextBox
+                                Grid.Column="1"
+                                Classes="field db-field key"
+                                Text="{Binding PCQQInfoDbKey}"
+                                Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                                m3:MaterialTextField.Label="密钥"
+                                m3:MaterialTextField.SupportingText="和 Msg3.0.db 的不同" />
+                        </Grid>
+                    </StackPanel>
+                    <StackPanel Classes="form-group">
+                        <TextBlock Classes="form-section" Text="媒体" />
+                        <TextBox
+                            Classes="field db-field"
+                            Text="{Binding PCQQDataPath}"
+                            Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                            m3:MaterialTextField.Label="数据目录"
+                            m3:MaterialTextField.SupportingText="当前 QQ 号的数据目录, 用于读取 Image 等本地媒体文件">
+                            <m3:MaterialTextField.TrailingIcon>
+                                <m3:IconButton
+                                    Classes="xsmall"
+                                    Click="PickPCQQDataPathButton_Click"
+                                    Symbol="FolderOpen"
+                                    ToolTip.Tip="选择目录" />
+                            </m3:MaterialTextField.TrailingIcon>
+                        </TextBox>
+                    </StackPanel>
+                </StackPanel>
+
+                <!--  Icalingua  -->
+                <StackPanel IsVisible="{Binding IsIcalingua}" Spacing="20">
+                    <StackPanel Classes="form-group">
+                        <TextBlock Classes="form-section" Text="数据库" />
+                        <TextBox
+                            Classes="field db-field"
+                            Text="{Binding IcalinguaDatabasePath}"
+                            Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                            m3:MaterialTextField.Label="eqq*.db">
+                            <m3:MaterialTextField.TrailingIcon>
+                                <m3:IconButton
+                                    Classes="xsmall"
+                                    Click="PickIcalinguaDatabaseButton_Click"
+                                    Symbol="FileOpen"
+                                    ToolTip.Tip="选择文件" />
+                            </m3:MaterialTextField.TrailingIcon>
+                        </TextBox>
+                    </StackPanel>
+                    <StackPanel Classes="form-group">
+                        <TextBlock Classes="form-section" Text="媒体" />
+                        <TextBox
+                            Classes="field db-field"
+                            Text="{Binding IcalinguaDataPath}"
+                            Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                            m3:MaterialTextField.Label="数据目录"
+                            m3:MaterialTextField.SupportingText="用于读取本地媒体文件">
+                            <m3:MaterialTextField.TrailingIcon>
+                                <m3:IconButton
+                                    Classes="xsmall"
+                                    Click="PickIcalinguaDataPathButton_Click"
+                                    Symbol="FolderOpen"
+                                    ToolTip.Tip="选择目录" />
+                            </m3:MaterialTextField.TrailingIcon>
+                        </TextBox>
+                    </StackPanel>
+                </StackPanel>
+
+                <!--  企业微信  -->
+                <StackPanel IsVisible="{Binding IsWeCom}" Spacing="20">
+                    <StackPanel Classes="form-group">
+                        <TextBlock Classes="form-section" Text="数据库" />
+                        <TextBox
+                            Classes="field db-field"
+                            Text="{Binding WeComMessageDbPath}"
+                            Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                            m3:MaterialTextField.Label="message.db"
+                            m3:MaterialTextField.SupportingText="账号目录下 Data 文件夹里的 message.db">
+                            <m3:MaterialTextField.TrailingIcon>
+                                <m3:IconButton
+                                    Classes="xsmall"
+                                    Click="PickWeComMessageDbButton_Click"
+                                    Symbol="FileOpen"
+                                    ToolTip.Tip="选择文件" />
+                            </m3:MaterialTextField.TrailingIcon>
+                        </TextBox>
+                        <TextBox
+                            Classes="field db-field"
+                            Text="{Binding WeComDataPath}"
+                            Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                            m3:MaterialTextField.Label="账号目录"
+                            m3:MaterialTextField.SupportingText="有 Data, Cache, CacheMapping 的目录, 用于读取头像和附件; 留空时取 message.db 上两级">
+                            <m3:MaterialTextField.TrailingIcon>
+                                <m3:IconButton
+                                    Classes="xsmall"
+                                    Click="PickWeComDataPathButton_Click"
+                                    Symbol="FolderOpen"
+                                    ToolTip.Tip="选择目录" />
+                            </m3:MaterialTextField.TrailingIcon>
+                        </TextBox>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <TextBox
+                                Classes="field db-field key"
+                                Text="{Binding WeComKey}"
+                                Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                                m3:MaterialTextField.Label="密钥"
+                                m3:MaterialTextField.SupportingText="32 位十六进制; 留空则打开时从运行中的企业微信读取, 不保存" />
                             <Button
-                                DockPanel.Dock="Right"
-                                Margin="8,0,0,0"
-                                Content="选择"
-                                Click="PickWeComMessageDbButton_Click" />
-                            <TextBox Text="{Binding WeComMessageDbPath}" />
-                        </DockPanel>
-                        <DockPanel ToolTip.Tip="包含 Data、Cache、CacheMapping 的账号目录，用于读取头像和附件；留空时取 message.db 上两级目录">
-                            <TextBlock Width="152" Text="账号目录:" VerticalAlignment="Center" />
-                            <Button
-                                DockPanel.Dock="Right"
-                                Margin="8,0,0,0"
-                                Content="选择"
-                                Click="PickWeComDataPathButton_Click" />
-                            <TextBox Text="{Binding WeComDataPath}" />
-                        </DockPanel>
-                        <DockPanel ToolTip.Tip="32 位十六进制；留空时打开数据库会从正在运行的企业微信读取，且不会保存到配置">
-                            <TextBlock Width="152" Text="密钥:" VerticalAlignment="Center" />
-                            <Button
-                                DockPanel.Dock="Right"
-                                Margin="8,0,0,0"
+                                Grid.Column="1"
+                                Margin="0,8,0,0"
+                                VerticalAlignment="Top"
+                                Command="{Binding ReadWeComKeyCommand}"
                                 Content="从企业微信读取"
-                                Command="{Binding ReadWeComKeyCommand}" />
-                            <TextBox Text="{Binding WeComKey}" PlaceholderText="留空则打开时自动读取" />
-                        </DockPanel>
-                        <TextBlock
-                            Margin="152,0,0,0"
-                            Foreground="#777"
-                            Text="{Binding WeComKeyStatus}"
-                            IsVisible="{Binding WeComKeyStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    </StackPanel>
-
-                    <StackPanel
-                        Orientation="Vertical"
-                        Spacing="8"
-                        IsVisible="{Binding IsPCQQ}">
-                        <DockPanel ToolTip.Tip="Msg3.0.db">
-                            <TextBlock Width="152" Text="Msg3.0.db:" VerticalAlignment="Center" />
-                            <Button
-                                DockPanel.Dock="Right"
-                                Margin="8,0,0,0"
-                                Content="选择"
-                                Click="PickPCQQMessageDbButton_Click" />
-                            <TextBox Text="{Binding PCQQMessageDbPath}" />
-                        </DockPanel>
-                        <DockPanel ToolTip.Tip="Msg3.0.db 密钥">
-                            <TextBlock Width="152" Text="密钥:" VerticalAlignment="Center" />
-                            <TextBox Text="{Binding Key}" />
-                        </DockPanel>
-                        <DockPanel ToolTip.Tip="Info.db，用于读取真实群号和群名">
-                            <TextBlock Width="152" Text="Info.db:" VerticalAlignment="Center" />
-                            <Button
-                                DockPanel.Dock="Right"
-                                Margin="8,0,0,0"
-                                Content="选择"
-                                Click="PickPCQQInfoDbButton_Click" />
-                            <TextBox Text="{Binding PCQQInfoDbPath}" />
-                        </DockPanel>
-                        <DockPanel ToolTip.Tip="Info.db 密钥，和 Msg3.0.db 密钥不同">
-                            <TextBlock Width="152" Text="密钥:" VerticalAlignment="Center" />
-                            <TextBox Text="{Binding PCQQInfoDbKey}" />
-                        </DockPanel>
-                        <DockPanel ToolTip.Tip="当前 QQ 号数据目录，用于读取 Image 等本地媒体文件">
-                            <TextBlock Width="152" Text="数据目录:" VerticalAlignment="Center" />
-                            <Button
-                                DockPanel.Dock="Right"
-                                Margin="8,0,0,0"
-                                Content="选择"
-                                Click="PickPCQQDataPathButton_Click" />
-                            <TextBox Text="{Binding PCQQDataPath}" />
-                        </DockPanel>
-                    </StackPanel>
-
-                    <StackPanel
-                        Orientation="Vertical"
-                        Spacing="8"
-                        IsVisible="{Binding IsIcalingua}">
-                        <DockPanel ToolTip.Tip="eqq*.db">
-                            <TextBlock Width="152" Text="数据库:" VerticalAlignment="Center" />
-                            <Button
-                                DockPanel.Dock="Right"
-                                Margin="8,0,0,0"
-                                Content="选择"
-                                Click="PickIcalinguaDatabaseButton_Click" />
-                            <TextBox Text="{Binding IcalinguaDatabasePath}" />
-                        </DockPanel>
-                        <DockPanel ToolTip.Tip="数据目录，用于后续读取本地媒体文件">
-                            <TextBlock Width="152" Text="数据目录:" VerticalAlignment="Center" />
-                            <Button
-                                DockPanel.Dock="Right"
-                                Margin="8,0,0,0"
-                                Content="选择"
-                                Click="PickIcalinguaDataPathButton_Click" />
-                            <TextBox Text="{Binding IcalinguaDataPath}" />
-                        </DockPanel>
+                                Theme="{StaticResource MaterialTonalButtonTheme}"
+                                m3:MaterialButton.Icon="{m3:Symbol Download}" />
+                        </Grid>
+                        <StackPanel
+                            Margin="16,0,0,0"
+                            IsVisible="{Binding WeComKeyStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                            Orientation="Horizontal"
+                            Spacing="8">
+                            <m3:CircularProgressIndicator
+                                Width="16"
+                                Height="16"
+                                IsIndeterminate="True"
+                                IsVisible="{Binding IsReadingWeComKey}" />
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                Classes="sub"
+                                Text="{Binding WeComKeyStatus}" />
+                        </StackPanel>
                     </StackPanel>
                 </StackPanel>
-                </Border>
-            </ScrollViewer>
-            <DockPanel Grid.Row="1" Margin="0,12,0,0">
+
+                <!--  本人 QQ 号, 能指定的平台都显示 (旧版安卓 QQ 在上面单独填, 企业微信自己知道)  -->
+                <StackPanel Classes="form-group" IsVisible="{Binding HasOptionalSelfUin}">
+                    <TextBlock Classes="form-section" Text="账号" />
+                    <TextBox
+                        Width="320"
+                        HorizontalAlignment="Left"
+                        Classes="field db-field"
+                        Text="{Binding SelfUin}"
+                        Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                        m3:MaterialTextField.Label="我的 QQ 号 (可选)"
+                        m3:MaterialTextField.SupportingText="用来把自己发的消息显示在右边; 留空时自动识别" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!--  ===== 按钮 =====  -->
+        <Grid
+            Grid.Row="2"
+            Margin="20,12,20,20"
+            ColumnDefinitions="Auto,*,Auto">
+            <Button
+                Margin="-12,0,0,0"
+                Command="{Binding FindDatabaseKeyCommand}"
+                Content="{Binding FindDatabaseKeyButtonText}"
+                IsVisible="{Binding CanFindDatabaseKey}"
+                Theme="{StaticResource MaterialTextButtonTheme}"
+                m3:MaterialButton.Icon="{m3:Symbol Key}" />
+            <StackPanel
+                Grid.Column="2"
+                Margin="0"
+                Classes="dialog-actions">
                 <Button
-                    DockPanel.Dock="Left"
-                    Content="{Binding FindDatabaseKeyButtonText}"
-                    Command="{Binding FindDatabaseKeyCommand}"
-                    IsVisible="{Binding CanFindDatabaseKey}" />
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-                    <Button Content="确定" Command="{Binding Ok}" />
-                    <Button Content="取消" Command="{Binding Cancel}" />
-                </StackPanel>
-            </DockPanel>
+                    Command="{Binding Cancel}"
+                    Content="取消"
+                    Theme="{StaticResource MaterialTextButtonTheme}" />
+                <Button Command="{Binding Ok}" Content="{Binding ConfirmText}" />
+            </StackPanel>
         </Grid>
-    </Border>
-</Window>
+    </Grid>
+</UserControl>

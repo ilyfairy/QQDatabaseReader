@@ -37,6 +37,7 @@ internal static class QqNtDisplayMessageBuilder
             Reply = reply,
             Reactions = reactions,
             IsRecalledMessage = recalledMessage is not null,
+            IsOwnMessage = item.IsOwn,
             Name = senderName,
             MessageTime = item.MessageTime,
             SenderId = item.SenderId,
@@ -56,6 +57,7 @@ internal static class QqNtDisplayMessageBuilder
     private static void ApplySystemHint(AvaQQMessage message, SystemHintDisplay systemHint)
     {
         message.IsSystemHint = true;
+        message.IsOwnMessage = false;
         message.SystemHintSourceName = systemHint.SourceName;
         message.SystemHintSourceUin = systemHint.SourceUin;
         message.SystemHintSourceIsUser = systemHint.SourceIsUser;

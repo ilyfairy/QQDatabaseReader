@@ -2,6 +2,8 @@
 
 using Avalonia;
 using Avalonia.Rendering.Composition;
+using MaterialSymbols.Avalonia;
+using MaterialTypography.Roboto;
 
 namespace QQDatabaseExplorer.Desktop;
 
@@ -39,7 +41,9 @@ class Program
 #if DEBUG
             .WithDeveloperTools()
 #endif
-            .WithInterFont()
+            .WithRobotoFont()
+            .UseRoundedSymbols()
+            .With(AppBuilderFontExtensions.FontFallbacks)
             .WithQQDatabaseExplorerFonts()
             .LogToTrace();
 }

@@ -35,7 +35,7 @@ internal sealed class IcalinguaMessageTimelineProvider : IMessageTimelineProvide
         var message = database.LoadMessage(conversation.IcalinguaRoomId, messageSeq, messageId);
         return message is null
             ? null
-            : MessageRecordFactory.FromIcalingua(message, conversation);
+            : MessageRecordFactory.FromIcalingua(message, conversation, database.GetSelfUin(message.MessageId));
     }
 
     public List<MessageRecord> LoadLatestMessages(
@@ -51,7 +51,7 @@ internal sealed class IcalinguaMessageTimelineProvider : IMessageTimelineProvide
 
         return database
             .LoadLatestMessages(conversation.IcalinguaRoomId, pageSize, filter.ToQueryFilter())
-            .Select(message => MessageRecordFactory.FromIcalingua(message, conversation))
+            .Select(message => MessageRecordFactory.FromIcalingua(message, conversation, database.GetSelfUin(message.MessageId)))
             .ToList();
     }
 
@@ -68,7 +68,7 @@ internal sealed class IcalinguaMessageTimelineProvider : IMessageTimelineProvide
 
         return database
             .LoadEarliestMessages(conversation.IcalinguaRoomId, pageSize, filter.ToQueryFilter())
-            .Select(message => MessageRecordFactory.FromIcalingua(message, conversation))
+            .Select(message => MessageRecordFactory.FromIcalingua(message, conversation, database.GetSelfUin(message.MessageId)))
             .ToList();
     }
 
@@ -87,7 +87,7 @@ internal sealed class IcalinguaMessageTimelineProvider : IMessageTimelineProvide
 
         return database
             .LoadOlderMessages(conversation.IcalinguaRoomId, messageSeq, messageId, pageSize, filter.ToQueryFilter())
-            .Select(message => MessageRecordFactory.FromIcalingua(message, conversation))
+            .Select(message => MessageRecordFactory.FromIcalingua(message, conversation, database.GetSelfUin(message.MessageId)))
             .ToList();
     }
 
@@ -106,7 +106,7 @@ internal sealed class IcalinguaMessageTimelineProvider : IMessageTimelineProvide
 
         return database
             .LoadNewerMessages(conversation.IcalinguaRoomId, messageSeq, messageId, pageSize, filter.ToQueryFilter())
-            .Select(message => MessageRecordFactory.FromIcalingua(message, conversation))
+            .Select(message => MessageRecordFactory.FromIcalingua(message, conversation, database.GetSelfUin(message.MessageId)))
             .ToList();
     }
 

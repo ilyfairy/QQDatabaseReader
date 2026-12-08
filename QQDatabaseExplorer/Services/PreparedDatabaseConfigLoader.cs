@@ -1,3 +1,5 @@
+using System;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
 using QQDatabaseExplorer.Models;
@@ -82,6 +84,7 @@ internal static class PreparedDatabaseConfigLoader
                     androidMessageDatabase.UinResolver = profileInfoDatabase.FindUinByUid;
             }
 
+            var self = ResolveQQNtSelf(config, messageDatabase, androidMessageDatabase, profileInfoDatabase);
             var ntDatabases = new PreparedNtDatabaseGroup(
                 groupInfoDatabase,
                 profileInfoDatabase,
@@ -93,7 +96,12 @@ internal static class PreparedDatabaseConfigLoader
                 config is AndroidQQNTDatabaseConfig android ? android.MobileQQPath : null,
                 config is AndroidQQNTDatabaseConfig androidConfig ? androidConfig.ChatPicPath : null,
                 config is AndroidQQNTDatabaseConfig androidNtConfig ? androidNtConfig.NtUid : null,
-                config is AndroidQQNTDatabaseConfig androidRandConfig ? androidRandConfig.Rand : null);
+                config is AndroidQQNTDatabaseConfig androidRandConfig ? androidRandConfig.Rand : null)
+            {
+                SelfUid = self.Uid,
+                SelfUin = self.Uin,
+                ConfiguredSelfUin = config.SelfUin,
+            };
             groupInfoDatabase = null;
             profileInfoDatabase = null;
             messageDatabase = null;
@@ -151,7 +159,10 @@ internal static class PreparedDatabaseConfigLoader
                 config.DataPath,
                 null,
                 null,
-                null);
+                null)
+            {
+                PCQQSelfUin = ResolvePCQQSelfUin(config, messageDatabase),
+            };
         }
         catch
         {
@@ -219,6 +230,82 @@ internal static class PreparedDatabaseConfigLoader
             messageDatabase?.Dispose();
             throw;
         }
+    }
+
+    /// <summary>
+    /// QQNT 本人: 配置里填了 QQ 号时以它为准, 换成 nt_uid (自动识别的 uid 正是这个号时直接用, 否则查 nt_uid_mapping_table,
+    /// PC 再按资料库的 QQ 号索引查; 都查不到时只按 QQ 号比较). 没填时自动识别 (最近联系人, 私聊消息), 安卓最后用配置里的 NtUid.
+    /// 识别出错不影响打开数据库
+    /// </summary>
+    private static QQNtSelfIdentity ResolveQQNtSelf(
+        QQNTDatabaseConfig config,
+        QQMessageReader? messageDatabase,
+        QQAndroidMessageReader? androidMessageDatabase,
+        QQProfileInfoReader? profileInfoDatabase)
+    {
+        var configuredUin = ParseSelfUin(config.SelfUin);
+        var detectedUid = TryOrDefault(() => messageDatabase?.ResolveSelfUid() ?? androidMessageDatabase?.ResolveSelfUid());
+        if (detectedUid is null &&
+            androidMessageDatabase is not null &&
+            config is AndroidQQNTDatabaseConfig { NtUid: { } ntUid } &&
+            !string.IsNullOrWhiteSpace(ntUid))
+        {
+            detectedUid = ntUid.Trim();
+        }
+
+        if (configuredUin == 0)
+            return detectedUid is null ? default : new QQNtSelfIdentity(detectedUid, FindUin(detectedUid));
+
+        if (detectedUid is not null && FindUin(detectedUid) == configuredUin)
+            return new QQNtSelfIdentity(detectedUid, configuredUin);
+
+        var configuredUid = TryOrDefault(() =>
+            messageDatabase?.FindUidByUin(configuredUin) ??
+            androidMessageDatabase?.FindUidByUin(configuredUin) ??
+            // 安卓资料库里同一个 QQ 号可能对应多个 uid, 只在 PC 上按资料库查
+            (messageDatabase is not null ? profileInfoDatabase?.FindUidByUin(configuredUin) : null));
+        return new QQNtSelfIdentity(configuredUid, configuredUin);
+
+        uint FindUin(string uid)
+        {
+            var uin = profileInfoDatabase?.FindUinByUid(uid) ?? 0;
+            return uin is > 0 and <= uint.MaxValue ? (uint)uin : 0;
+        }
+
+        static string? TryOrDefault(Func<string?> resolve)
+        {
+            try
+            {
+                return resolve();
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+    }
+
+    /// <summary>PCQQ 本人: 配置里填的 QQ 号, 否则看路径和抽样消息; 识别出错时为 0</summary>
+    private static uint ResolvePCQQSelfUin(PCQQDatabaseConfig config, PCQQMessageReader? messageDatabase)
+    {
+        var configuredUin = ParseSelfUin(config.SelfUin);
+        if (configuredUin != 0 || messageDatabase is null)
+            return configuredUin;
+
+        try
+        {
+            return messageDatabase.ResolveSelfUin();
+        }
+        catch (Exception)
+        {
+            return 0;
+        }
+    }
+
+    /// <summary>配置里的本人 QQ 号, 空或不是数字时为 0</summary>
+    internal static uint ParseSelfUin(string? value)
+    {
+        return uint.TryParse(value?.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var uin) ? uin : 0;
     }
 
     private static QQGroupInfoReader CreateGroupInfoDatabase(string databasePath, string? password, HashAlgorithmName hmac)
@@ -326,6 +413,7 @@ internal static class PreparedDatabaseConfigLoader
                     ProfileInfoDbPath = config.ProfileInfoDbPath,
                     ProfileInfoDbPassword = config.ProfileInfoDbPassword,
                     CipherHmacAlgorithm = config.CipherHmacAlgorithm,
+                    SelfUin = config.SelfUin,
                 },
             };
         }
@@ -347,6 +435,7 @@ internal static class PreparedDatabaseConfigLoader
                 ProfileInfoDbPath = config.ProfileInfoDbPath,
                 ProfileInfoDbPassword = config.ProfileInfoDbPassword,
                 CipherHmacAlgorithm = config.CipherHmacAlgorithm,
+                SelfUin = config.SelfUin,
             },
         };
     }
@@ -363,6 +452,7 @@ internal static class PreparedDatabaseConfigLoader
                 InfoDbPath = config.InfoDbPath,
                 InfoDbKey = config.InfoDbKey,
                 DataPath = config.DataPath,
+                SelfUin = config.SelfUin,
             },
         };
     }
@@ -391,6 +481,7 @@ internal static class PreparedDatabaseConfigLoader
             {
                 DatabasePath = config.DatabasePath,
                 DataPath = config.DataPath,
+                SelfUin = config.SelfUin,
             },
         };
     }

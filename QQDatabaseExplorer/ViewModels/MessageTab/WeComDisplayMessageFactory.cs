@@ -43,6 +43,7 @@ internal sealed class WeComDisplayMessageFactory(
             Reply = message?.Reply is { } reply ? CreateReply(reply) : null,
             ForwardedMessages = message is null ? [] : CreateForwardedMessages(message.Parts, reader),
             IsSystemHint = message?.IsSystem == true,
+            IsOwnMessage = item.IsOwn && message?.IsSystem != true,
             Name = item.SendMemberName ?? string.Empty,
             MessageTime = item.MessageTime,
             SenderId = item.SenderId,

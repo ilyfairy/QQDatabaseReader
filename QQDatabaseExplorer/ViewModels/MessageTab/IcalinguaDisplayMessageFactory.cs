@@ -83,6 +83,7 @@ internal sealed class IcalinguaDisplayMessageFactory
             Reply = reply,
             IsRecalledMessage = (isDeleted || isHidden) && !isSystemHint,
             IsSystemHint = isSystemHint,
+            IsOwnMessage = item.IsOwn && !isSystemHint,
             Name = senderName,
             MessageTime = item.MessageTime,
             SenderId = item.SenderId,

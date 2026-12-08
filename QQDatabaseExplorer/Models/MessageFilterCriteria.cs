@@ -27,6 +27,17 @@ public sealed record MessageFilterCriteria(
         ContentKinds.Count > 0 ||
         !string.IsNullOrWhiteSpace(Text);
 
+    /// <summary>按内容比较条件是否相同 (record 自带的相等比较对列表只比引用)</summary>
+    public bool HasSameConditions(MessageFilterCriteria other)
+    {
+        return StartTime == other.StartTime &&
+               EndTimeExclusive == other.EndTimeExclusive &&
+               SelectedDayStartTimes.SequenceEqual(other.SelectedDayStartTimes) &&
+               SenderIds.SequenceEqual(other.SenderIds) &&
+               ContentKinds.SequenceEqual(other.ContentKinds) &&
+               string.Equals(Text, other.Text, StringComparison.Ordinal);
+    }
+
     public static MessageFilterCriteria Create(
         int? startTime,
         int? endTimeExclusive,
@@ -112,25 +123,6 @@ public sealed record MessageDateFilterOption(
     int DayStartTime,
     int MessageCount);
 
-public sealed record MessageDateFilterCell(
-    int? DayStartTime,
-    int Day,
-    bool IsCurrentMonth,
-    bool HasMessages,
-    bool IsSelected,
-    int MessageCount)
-{
-    public bool IsEmpty => DayStartTime is null;
-
-    public bool CanSelect => DayStartTime is not null && IsCurrentMonth && HasMessages;
-
-    public bool IsDisabled => !CanSelect && !IsEmpty;
-
-    public string DayText => Day <= 0 ? string.Empty : Day.ToString();
-
-    public string MessageCountText => MessageCount > 0 ? MessageCount.ToString() : string.Empty;
-}
-
 /// <param name="PlatformId">平台自己的用户编号 (例如企业微信)，此时 SenderId 只是映射值，显示和头像都用平台信息。</param>
 public sealed record MessageSenderFilterOption(
     uint SenderId,
@@ -154,16 +146,7 @@ public sealed record MessageSenderFilterOption(
             : $"http://q1.qlogo.cn/g?b=qq&nk={SenderId}&s=100";
 }
 
-public sealed record MessageFilterDialogRequest(
-    AvaConversationType ConversationType,
-    MessageFilterCriteria CurrentFilter,
+/// <summary>会话可用的筛选项: 每天的消息数和可选为发送人的成员</summary>
+public sealed record MessageFilterOptions(
     IReadOnlyList<MessageDateFilterOption> DateOptions,
-    IReadOnlyList<MessageSenderFilterOption> SenderCandidates)
-{
-    public bool IsGroupConversation =>
-        ConversationType is AvaConversationType.Group
-            or AvaConversationType.PCQQGroup
-            or AvaConversationType.AndroidMobileQQGroup
-            or AvaConversationType.Icalingua
-            or AvaConversationType.WeComGroup;
-}
+    IReadOnlyList<MessageSenderFilterOption> SenderCandidates);

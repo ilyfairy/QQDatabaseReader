@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Material3Expressive.Foundation.Interaction;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
@@ -32,7 +33,7 @@ public partial class MessageTab : UserControl
     private const double ReturnToLatestVisibleDistance = 240;
     private const double MessageSelectionDragThreshold = 5;
     private const double MessageSelectionCommitMinSize = 8;
-    private const int ScrollAnchorRestoreAttempts = 3;
+    private const int ScrollAnchorRestoreAttempts = 8;
     private static readonly TimeSpan JumpHighlightHoldDuration = TimeSpan.FromMilliseconds(460);
     private static readonly TimeSpan HoverTimeDelay = TimeSpan.FromSeconds(1);
 
@@ -49,7 +50,6 @@ public partial class MessageTab : UserControl
     private readonly Dictionary<AvaQQMessage, int> _messageJumpHighlightVersions = new();
     private Point? _messageSelectionStartPoint;
     private bool _isMessageSelectionDragging;
-    private int _messageToastRequestId;
     private TopLevel? _shortcutHost;
     private bool _isCtrlPressed;
 
@@ -71,6 +71,17 @@ public partial class MessageTab : UserControl
         _voicePlaybackService.StateChanged += VoicePlaybackService_StateChanged;
 
         InitializeComponent();
+        MenuShapes.Apply(ConversationMenu);
+
+        // 日期标签和发送人分组取决于相邻消息, 所以已加载的消息范围一变就重算.
+        // 一页消息会以很多次单条变更到达; 等这批变更结束后重新分组一次, 仍在下一次布局之前
+        _viewModel.Messages.CollectionChanged += (_, _) => ScheduleMessageRegrouping();
+        _viewModel.Groups.CollectionChanged += (_, _) => _viewModel.NotifyConversationListChanged();
+        _viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(MessageTabViewModel.SelectedGroup) or nameof(MessageTabViewModel.GroupSearchText))
+                _viewModel.NotifyConversationListChanged();
+        };
 
         AttachedToVisualTree += (_, _) =>
         {
@@ -120,6 +131,7 @@ public partial class MessageTab : UserControl
 
     public void ScrollToTop()
     {
+        StopStickingToBottom();
         if (_messageScrollViewer is null)
             return;
 
@@ -132,12 +144,14 @@ public partial class MessageTab : UserControl
 
     public void ScrollToMessage(long messageId)
     {
+        StopStickingToBottom();
         var requestId = ++_scrollToMessageRequestId;
         _ = ScrollToMessageAsync(messageId, requestId);
     }
 
     public void ScrollToMessageIfNeeded(long messageId)
     {
+        StopStickingToBottom();
         var requestId = ++_scrollToMessageRequestId;
         _ = ScrollToMessageAsync(messageId, requestId, onlyWhenOutsideViewport: true);
     }
@@ -175,10 +189,13 @@ public partial class MessageTab : UserControl
         {
             DetachMessageScrollViewer();
             _groupScrollViewer = GroupScrollViewer;
+            GroupItemsControl.AddHandler(PointerPressedEvent, GroupItemsControl_PointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
             _messageScrollViewer = MessageScrollViewer;
             if (_messageScrollViewer is not null)
             {
                 _messageScrollViewer.PropertyChanged += OnMessageScrollViewerPropertyChanged;
+                _messageScrollViewer.AddHandler(PointerWheelChangedEvent, OnMessageScrollWheel, RoutingStrategies.Tunnel, handledEventsToo: true);
+                _messageScrollViewer.AddHandler(PointerPressedEvent, OnMessageScrollPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
             }
 
             UpdateReturnToLatestButtonVisibility();
@@ -199,6 +216,8 @@ public partial class MessageTab : UserControl
         if (_messageScrollViewer is not null)
         {
             _messageScrollViewer.PropertyChanged -= OnMessageScrollViewerPropertyChanged;
+            _messageScrollViewer.RemoveHandler(PointerWheelChangedEvent, OnMessageScrollWheel);
+            _messageScrollViewer.RemoveHandler(PointerPressedEvent, OnMessageScrollPointerPressed);
             _messageScrollViewer = null;
         }
     }
@@ -217,17 +236,215 @@ public partial class MessageTab : UserControl
         if (e.Property == ScrollViewer.OffsetProperty)
         {
             OnMessageScrollOffsetChanged(e.GetNewValue<Vector>(), e.GetOldValue<Vector>());
+            UpdateStickyDate();
         }
         else if (e.Property == ScrollViewer.ExtentProperty ||
                  e.Property == ScrollViewer.ViewportProperty)
         {
+            KeepAtBottomIfSticky();
+            KeepHeldScrollAnchor();
             UpdateReturnToLatestButtonVisibility();
+            UpdateStickyDate();
         }
+    }
+
+    // ---------- 浮动日期 ----------
+
+    // 和样式一致: 浮动日期的上边距 (Border.date-chip.sticky), 列表里日期分隔的上边距 (Border.date-chip)
+    private const double StickyDateTop = 8;
+    private const double DateChipTopMargin = 18;
+    // 下一天的日期分隔离浮动日期这么近时开始把它往上顶
+    private const double StickyDateGap = 6;
+    private const double StickyDateFallbackHeight = 24;
+
+    /// <summary>
+    /// 顶部浮动日期显示最上面那条消息的日期. 列表没有虚拟化, 按容器位置二分找到顶部那条, 只看附近几条,
+    /// 滚动时开销很小. 当天的日期分隔本身在顶部可见时隐藏; 下一天的分隔靠近时按距离往上顶
+    /// </summary>
+    private void UpdateStickyDate()
+    {
+        if (_messageScrollViewer is null ||
+            MessageItemsControl.Opacity == 0 ||
+            _viewModel.IsLoadingInitialMessages ||
+            MessageItemsControl.ItemsPanelRoot is not { } panel ||
+            _messageScrollViewer.Content is not Visual content ||
+            panel.TranslatePoint(default, content) is not { } panelInContent)
+        {
+            StickyDateChip.IsVisible = false;
+            return;
+        }
+
+        // 偏移刚变化时布局还没按新偏移排好, 不能直接取容器在视口里的位置; 用容器在内容里的位置减去当前偏移
+        var originY = panelInContent.Y - _messageScrollViewer.Offset.Y;
+        var items = MessageItemsControl.Items;
+        var count = items.Count;
+        double Top(int index) => MessageItemsControl.ContainerFromIndex(index) is { } container
+            ? originY + container.Bounds.Y
+            : double.NaN;
+
+        // 最后一条顶边在浮动日期位置之上的消息
+        var current = -1;
+        for (int low = 0, high = count - 1; low <= high;)
+        {
+            var middle = (low + high) / 2;
+            var top = Top(middle);
+            if (double.IsNaN(top))
+                break;
+
+            if (top <= StickyDateTop)
+            {
+                current = middle;
+                low = middle + 1;
+            }
+            else
+            {
+                high = middle - 1;
+            }
+        }
+
+        if (current < 0)
+        {
+            StickyDateChip.IsVisible = false;
+            return;
+        }
+
+        double ChipTop(int index) => Top(index) + ((AvaQQMessage)items[index]!).RowMargin.Top + DateChipTopMargin;
+
+        // 顶部这条消息自带的日期分隔还没越过浮动日期的位置: 当前还是前一天, 这个分隔是接下来要顶上来的那个.
+        // 越过后浮动日期换成新的一天, 列表里的分隔从它下面滑过去
+        var dayIndex = current;
+        if (items[current] is AvaQQMessage { ShowDateSeparator: true } && ChipTop(current) > StickyDateTop)
+            dayIndex = current - 1;
+
+        string? label = null;
+        var isToday = false;
+        for (var index = dayIndex; index >= 0 && label is null; index--)
+        {
+            if (items[index] is AvaQQMessage candidate)
+            {
+                label = MessageRowGrouping.DayLabel(candidate);
+                isToday = MessageRowGrouping.IsToday(candidate);
+            }
+        }
+
+        // 已加载的最早一天在顶部, 上面没有别的日期; 今天的消息不用显示日期
+        if (label is null || isToday)
+        {
+            StickyDateChip.IsVisible = false;
+            return;
+        }
+
+        var chipHeight = StickyDateChip.Bounds.Height > 0 ? StickyDateChip.Bounds.Height : StickyDateFallbackHeight;
+        var pushLimit = StickyDateTop + chipHeight + StickyDateGap;
+        var push = 0d;
+        for (var index = dayIndex + 1; index < count; index++)
+        {
+            var top = Top(index);
+            if (double.IsNaN(top) || top > pushLimit)
+                break;
+
+            if (items[index] is AvaQQMessage { ShowDateSeparator: true })
+            {
+                var chipTop = ChipTop(index);
+                if (chipTop < pushLimit)
+                    push = chipTop - pushLimit;
+                break;
+            }
+        }
+
+        StickyDateText.Text = label;
+        if (StickyDateChip.RenderTransform is Avalonia.Media.TranslateTransform translate)
+            translate.Y = push;
+        StickyDateChip.IsVisible = true;
+    }
+
+    // 加载更早/更新的消息并对齐后, 新消息里的图片, 头像, 表情等可能在之后才定下尺寸, 把下面的内容推走.
+    // 对齐后的一小段时间内内容高度变了就按锚点再对齐一次; 用户滚动或跳转时立即停止
+    private static readonly TimeSpan HoldScrollAnchorDuration = TimeSpan.FromSeconds(1.5);
+    private ScrollAnchor? _heldScrollAnchor;
+    private DateTime _heldScrollAnchorUntil;
+    private bool _heldScrollAnchorPending;
+
+    private void HoldScrollAnchor(ScrollAnchor anchor)
+    {
+        _heldScrollAnchor = anchor;
+        _heldScrollAnchorUntil = DateTime.UtcNow + HoldScrollAnchorDuration;
+    }
+
+    private void ReleaseScrollAnchor() => _heldScrollAnchor = null;
+
+    private void KeepHeldScrollAnchor()
+    {
+        if (_heldScrollAnchor is null || _heldScrollAnchorPending)
+            return;
+
+        if (DateTime.UtcNow >= _heldScrollAnchorUntil)
+        {
+            _heldScrollAnchor = null;
+            return;
+        }
+
+        _heldScrollAnchorPending = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _heldScrollAnchorPending = false;
+            if (_heldScrollAnchor is not { } anchor ||
+                _messageScrollViewer is null ||
+                DateTime.UtcNow >= _heldScrollAnchorUntil ||
+                !TryGetAnchorRelativeY(anchor.Message, out var relativeY))
+            {
+                return;
+            }
+
+            var delta = relativeY - anchor.RelativeY;
+            if (Math.Abs(delta) > 0.5)
+                SetVerticalOffset(_messageScrollViewer.Offset.Y + delta);
+        }, DispatcherPriority.Loaded);
+    }
+
+    // 切换会话滚到最底部后, 图片等内容可能在之后才加载完把列表撑高, 最后几条就跑到视口下面.
+    // 滚到底后的一小段时间内内容变高就重新贴底; 用户滚动或跳转到别的消息时立即停止
+    private static readonly TimeSpan StickToBottomDuration = TimeSpan.FromSeconds(3);
+    private DateTime _stickToBottomUntil;
+    private bool _stickToBottomPending;
+
+    private void StartStickingToBottom() => _stickToBottomUntil = DateTime.UtcNow + StickToBottomDuration;
+
+    private void StopStickingToBottom() => _stickToBottomUntil = default;
+
+    private void KeepAtBottomIfSticky()
+    {
+        if (_stickToBottomPending || DateTime.UtcNow >= _stickToBottomUntil || _viewModel.HasNewerMessages)
+            return;
+
+        _stickToBottomPending = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _stickToBottomPending = false;
+            if (_messageScrollViewer is not null && DateTime.UtcNow < _stickToBottomUntil)
+                SetVerticalOffset(GetMaxVerticalOffset());
+        }, DispatcherPriority.Loaded);
+    }
+
+    private void OnMessageScrollWheel(object? sender, PointerWheelEventArgs e)
+    {
+        StopStickingToBottom();
+        ReleaseScrollAnchor();
+    }
+
+    private void OnMessageScrollPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        StopStickingToBottom();
+        ReleaseScrollAnchor();
     }
 
     private void OnMessageScrollOffsetChanged(Vector offset, Vector previousOffset)
     {
         UpdateReturnToLatestButtonVisibility(offset);
+
+        // 不是代码设的偏移 (键盘翻页, 拖滚动条等) 说明用户在滚动, 不再保持锚点
+        if (_scrollOffsetSuppressCount == 0)
+            ReleaseScrollAnchor();
 
         if (_messageScrollViewer is null ||
             _scrollOffsetSuppressCount > 0 ||
@@ -260,12 +477,14 @@ public partial class MessageTab : UserControl
     {
         try
         {
+            ReleaseScrollAnchor();
             await WaitForMessageLayoutAsync();
 
             if (requestId != _scrollToBottomRequestId || _messageScrollViewer is null)
                 return;
 
             SetVerticalOffset(GetMaxVerticalOffset());
+            StartStickingToBottom();
         }
         finally
         {
@@ -279,6 +498,7 @@ public partial class MessageTab : UserControl
         MessageItemsControl.Opacity = 0;
         MessageItemsControl.IsHitTestVisible = false;
         UpdateReturnToLatestButtonVisibility();
+        UpdateStickyDate();
     }
 
     private void ShowMessageItems()
@@ -286,11 +506,19 @@ public partial class MessageTab : UserControl
         MessageItemsControl.Opacity = 1;
         MessageItemsControl.IsHitTestVisible = true;
         UpdateReturnToLatestButtonVisibility();
+        UpdateStickyDate();
     }
 
     public async Task ScrollToGroupAsync(AvaQQGroup group)
     {
         await WaitForMessageLayoutAsync();
+
+        if (GroupItemsControl.ContainerFromItem(group) is null)
+        {
+            // 会话列表是虚拟化的, 不在视口附近的行还没有容器, 交给列表自己滚过去
+            GroupItemsControl.ScrollIntoView(group);
+            return;
+        }
 
         if (_groupScrollViewer is null ||
             GroupItemsControl.ContainerFromItem(group) is not { } container ||
@@ -316,6 +544,7 @@ public partial class MessageTab : UserControl
     {
         try
         {
+            ReleaseScrollAnchor();
             await WaitForMessageLayoutAsync();
 
             if (requestId != _scrollToMessageRequestId)
@@ -392,20 +621,22 @@ public partial class MessageTab : UserControl
 
         SmoothScrollViewer.CancelAnimation(_messageScrollViewer);
         _isLoadingFromScroll = true;
-        var anchor = CaptureScrollAnchor();
-        var fallbackOffset = _messageScrollViewer.Offset;
-        var fallbackExtentHeight = _messageScrollViewer.Extent.Height;
+        // 前面插入更早的消息后, 原来的第一条可能和新消息归为一组, 日期标签和头像名字会去掉, 高度变小.
+        // 锚点用它下面的消息, 它变矮只露出更多上方的新内容, 已经看到的内容不动
+        var capture = new LoadAnchorCapture(this, avoidFirstMessage: true);
 
         try
         {
-            var addedCount = await _viewModel.LoadPreviousMessagesAsync();
+            int addedCount;
+            using (capture)
+                addedCount = await _viewModel.LoadPreviousMessagesAsync();
             if (addedCount == 0)
             {
                 SetVerticalOffset(0);
                 return;
             }
 
-            RestoreScrollAnchorAfterLoad(anchor, fallbackOffset, fallbackExtentHeight);
+            RestoreScrollAnchorAfterLoad(capture.Anchor, capture.Offset, capture.ExtentHeight);
             SmoothScrollViewer.CancelAnimation(_messageScrollViewer);
             UpdateReturnToLatestButtonVisibility();
         }
@@ -426,20 +657,20 @@ public partial class MessageTab : UserControl
 
         SmoothScrollViewer.CancelAnimation(_messageScrollViewer);
         _isLoadingFromScroll = true;
-        var anchor = CaptureScrollAnchor();
-        var fallbackOffset = _messageScrollViewer.Offset;
-        var fallbackExtentHeight = _messageScrollViewer.Extent.Height;
+        var capture = new LoadAnchorCapture(this, avoidFirstMessage: false);
 
         try
         {
-            var addedCount = await _viewModel.LoadNextMessagesAsync();
+            int addedCount;
+            using (capture)
+                addedCount = await _viewModel.LoadNextMessagesAsync();
             if (addedCount == 0)
             {
                 SetVerticalOffset(GetMaxVerticalOffset());
                 return;
             }
 
-            RestoreScrollAnchorAfterLoad(anchor, fallbackOffset, fallbackExtentHeight);
+            RestoreScrollAnchorAfterLoad(capture.Anchor, capture.Offset, capture.ExtentHeight);
             SmoothScrollViewer.CancelAnimation(_messageScrollViewer);
             UpdateReturnToLatestButtonVisibility();
         }
@@ -453,10 +684,62 @@ public partial class MessageTab : UserControl
         }
     }
 
-    private ScrollAnchor? CaptureScrollAnchor()
+    /// <summary>
+    /// 加载时记下滚动锚点. 查数据库要一会儿, 这期间用户可能还在滚动, 所以锚点不在开始加载时取,
+    /// 而是在列表第一次变化 (新消息插进来, 布局还没更新) 时取, 那一刻的位置才是用户最后看到的.
+    /// 列表一直没变 (没有更多消息) 时在结束时取
+    /// </summary>
+    private sealed class LoadAnchorCapture : IDisposable
+    {
+        private readonly MessageTab _owner;
+        // 加载前的第一条, 要在插入前记下, 插入后第一条就是新消息了
+        private readonly AvaQQMessage? _avoid;
+        private bool _captured;
+
+        public LoadAnchorCapture(MessageTab owner, bool avoidFirstMessage)
+        {
+            _owner = owner;
+            _avoid = avoidFirstMessage
+                ? owner.MessageItemsControl.Items.Cast<object>().OfType<AvaQQMessage>().FirstOrDefault()
+                : null;
+            _owner._viewModel.Messages.CollectionChanged += OnMessagesChanged;
+        }
+
+        public ScrollAnchor? Anchor { get; private set; }
+        public Vector Offset { get; private set; }
+        public double ExtentHeight { get; private set; }
+
+        private void OnMessagesChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) => Capture();
+
+        private void Capture()
+        {
+            if (_captured || _owner._messageScrollViewer is not { } scrollViewer)
+                return;
+
+            _captured = true;
+            // 加载期间的滚轮动画到这里为止, 否则对齐之后还会接着滚
+            SmoothScrollViewer.CancelAnimation(scrollViewer);
+            Anchor = _owner.CaptureScrollAnchor(_avoid);
+            Offset = scrollViewer.Offset;
+            ExtentHeight = scrollViewer.Extent.Height;
+        }
+
+        public void Dispose()
+        {
+            _owner._viewModel.Messages.CollectionChanged -= OnMessagesChanged;
+            Capture();
+        }
+    }
+
+    /// <param name="avoid">尽量不选它做锚点 (加载更早消息前的第一条, 它的高度会变)</param>
+    private ScrollAnchor? CaptureScrollAnchor(AvaQQMessage? avoid = null)
     {
         if (_messageScrollViewer is null)
             return null;
+
+        var firstLoaded = avoid;
+        Control? firstLoadedContainer = null;
+        var firstLoadedRelativeY = 0d;
 
         Control? bestContainer = null;
         AvaQQMessage? bestMessage = null;
@@ -479,6 +762,13 @@ public partial class MessageTab : UserControl
             if (bottom < 0 || top > viewportHeight)
                 continue;
 
+            if (ReferenceEquals(message, firstLoaded))
+            {
+                firstLoadedContainer = container;
+                firstLoadedRelativeY = top;
+                continue;
+            }
+
             var distance = top >= 0 ? top : Math.Abs(bottom);
             if (distance >= bestDistance)
                 continue;
@@ -492,6 +782,10 @@ public partial class MessageTab : UserControl
         if (bestContainer is not null && bestMessage is not null)
             return new ScrollAnchor(bestMessage, bestRelativeY);
 
+        // 视口里只有原来的第一条 (很高的消息) 时只能用它
+        if (firstLoadedContainer is not null && firstLoaded is not null)
+            return new ScrollAnchor(firstLoaded, firstLoadedRelativeY);
+
         var firstMessage = MessageItemsControl.Items.Cast<object>().OfType<AvaQQMessage>().FirstOrDefault();
         return firstMessage is null
             ? null
@@ -504,6 +798,8 @@ public partial class MessageTab : UserControl
 
         try
         {
+            // 分组标记 (日期标签, 连续消息) 要在对齐之前更新, 否则对齐之后行高才变, 内容又跳一下
+            FlushMessageRegrouping();
             ExecuteMessageLayoutPass();
 
             if (anchor is null)
@@ -513,6 +809,9 @@ public partial class MessageTab : UserControl
                 return;
             }
 
+            // 每改一次偏移, 虚拟化列表会把新进入视口的行从估计高度换成实际高度, 锚点又挪一点, 所以多对几次.
+            // 只要锚点还能找到就以它为准; 按总高度差估算的退路只在锚点找不到时用 (总高度里含估计值, 会差几百像素)
+            var anchorFound = false;
             for (var attempt = 0; attempt < ScrollAnchorRestoreAttempts; attempt++)
             {
                 if (_messageScrollViewer is null)
@@ -521,6 +820,8 @@ public partial class MessageTab : UserControl
                 if (!TryGetAnchorRelativeY(anchor.Message, out var currentRelativeY))
                     break;
 
+                anchorFound = true;
+                HoldScrollAnchor(anchor);
                 var delta = currentRelativeY - anchor.RelativeY;
                 if (Math.Abs(delta) <= 0.5)
                     return;
@@ -528,6 +829,9 @@ public partial class MessageTab : UserControl
                 SetVerticalOffset(_messageScrollViewer.Offset.Y + delta);
                 ExecuteMessageLayoutPass();
             }
+
+            if (anchorFound)
+                return;
 
             RestoreFallbackOffset(fallbackOffset, fallbackExtentHeight);
             ExecuteMessageLayoutPass();
@@ -656,24 +960,24 @@ public partial class MessageTab : UserControl
     {
         if (_messageScrollViewer is null)
         {
-            ReturnToLatestButton.IsVisible = false;
-            JumpToEarliestButton.IsVisible = false;
+            ReturnToLatestButton.AnimatedVisible = false;
+            JumpToEarliestButton.AnimatedVisible = false;
             return;
         }
 
         var hasMessages = MessageItemsControl.Items.Cast<object>().OfType<AvaQQMessage>().Any();
         if (!hasMessages || MessageItemsControl.Opacity <= 0)
         {
-            ReturnToLatestButton.IsVisible = false;
-            JumpToEarliestButton.IsVisible = false;
+            ReturnToLatestButton.AnimatedVisible = false;
+            JumpToEarliestButton.AnimatedVisible = false;
             return;
         }
 
         var distanceToBottom = GetMaxVerticalOffset() - offset.Y;
-        ReturnToLatestButton.IsVisible =
+        ReturnToLatestButton.AnimatedVisible =
             _viewModel.HasNewerMessages ||
             distanceToBottom > ReturnToLatestVisibleDistance;
-        JumpToEarliestButton.IsVisible = _isCtrlPressed;
+        JumpToEarliestButton.AnimatedVisible = _isCtrlPressed;
     }
 
     private void AttachShortcutHost()
@@ -700,7 +1004,7 @@ public partial class MessageTab : UserControl
         _isCtrlPressed = false;
         if (JumpToEarliestButton is not null)
         {
-            JumpToEarliestButton.IsVisible = false;
+            JumpToEarliestButton.AnimatedVisible = false;
         }
     }
 
@@ -1031,30 +1335,27 @@ public partial class MessageTab : UserControl
         }
     }
 
-    private void GroupItem_PointerPressed(object? sender, PointerPressedEventArgs e)
+    /// <summary>最近一次在会话列表里按下时的修饰键. ListItem 的 Click 不带修饰键, 在按下时记下来</summary>
+    private KeyModifiers _groupPressModifiers;
+
+    private void GroupItemsControl_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (sender is not Control { DataContext: AvaQQGroup group })
+        _groupPressModifiers = e.KeyModifiers;
+    }
+
+    private void GroupItem_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Control { DataContext: AvaQQGroup group } || !ReferenceEquals(e.Source, sender))
             return;
 
-        var point = e.GetCurrentPoint(sender as Control);
-        if (!point.Properties.IsLeftButtonPressed)
-            return;
-
-        e.Handled = true;
-
-        var preserveRangeSelection = e.KeyModifiers.HasFlag(KeyModifiers.Control);
-        if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
-        {
-            _viewModel.SelectGroupRange(group, preserveRangeSelection);
-        }
-        else if (e.KeyModifiers.HasFlag(KeyModifiers.Control))
-        {
+        var modifiers = _groupPressModifiers;
+        _groupPressModifiers = KeyModifiers.None;
+        if (modifiers.HasFlag(KeyModifiers.Shift))
+            _viewModel.SelectGroupRange(group, modifiers.HasFlag(KeyModifiers.Control));
+        else if (modifiers.HasFlag(KeyModifiers.Control))
             _viewModel.ToggleGroupSelection(group);
-        }
         else
-        {
             _viewModel.SelectSingleGroup(group);
-        }
     }
 
     private void GroupItem_ContextRequested(object? sender, ContextRequestedEventArgs e)
@@ -2064,11 +2365,6 @@ public partial class MessageTab : UserControl
         await _viewModel.ReturnToLatestMessagesAsync();
     }
 
-    private async void OpenMessageFilterButton_Click(object? sender, RoutedEventArgs e)
-    {
-        await _viewModel.OpenMessageFilterDialogAsync();
-    }
-
     private async void JumpToEarliestButton_Click(object? sender, RoutedEventArgs e)
     {
         await _viewModel.ReturnToEarliestMessagesAsync();
@@ -2355,26 +2651,111 @@ public partial class MessageTab : UserControl
         await _clipboard.SetMessageBatchPayloadAsync(this, payload);
     }
 
-    internal void ShowMessageToast(string message)
-    {
-        var requestId = ++_messageToastRequestId;
-        MessageToastText.Text = message;
-        MessageToastBorder.IsVisible = true;
+    private bool _messageRegroupingPending;
 
-        _ = HideMessageToastAsync(requestId);
-    }
-
-    private async Task HideMessageToastAsync(int requestId)
+    private void ScheduleMessageRegrouping()
     {
-        await Task.Delay(TimeSpan.FromSeconds(1.6));
-        if (requestId != _messageToastRequestId)
+        if (_messageRegroupingPending)
             return;
 
-        await Dispatcher.UIThread.InvokeAsync(() =>
+        _messageRegroupingPending = true;
+        Dispatcher.UIThread.Post(FlushMessageRegrouping, DispatcherPriority.Send);
+    }
+
+    /// <summary>有排队的分组更新就马上做 (加载后对齐滚动位置前要先做完)</summary>
+    private void FlushMessageRegrouping()
+    {
+        if (!_messageRegroupingPending)
+            return;
+
+        _messageRegroupingPending = false;
+        // 同步视图列表不支持 CopyTo, ToList() 会抛异常; 改为逐项枚举
+        var messages = new List<AvaQQMessage>(_viewModel.Messages.Count);
+        foreach (var message in _viewModel.Messages)
+            messages.Add(message);
+        MessageRowGrouping.Apply(messages);
+    }
+
+    internal void ShowMessageToast(string message)
+    {
+        App.Host.Services.GetRequiredService<IDialogService>().ShowSnackbar(message);
+    }
+
+    // ---------- 会话列表标题和消息顶栏 ----------
+
+    private void ClearConversationSearch_Click(object? sender, RoutedEventArgs e)
+    {
+        _viewModel.GroupSearchText = string.Empty;
+        ConversationSearchBox.Focus();
+    }
+
+    private void FilterToggle_CheckedChangeRequested(object? sender, Material3Expressive.Components.IconCheckedChangeEventArgs e)
+    {
+        _viewModel.IsFilterPanelOpen = e.Value;
+    }
+
+    private async void ExportConversation_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_viewModel.SelectedGroup is not { } group)
+            return;
+
+        var conversations = GetContextExportConversations(group);
+        if (conversations.Count == 0)
+            return;
+
+        await App.Host.Services.GetRequiredService<IDialogService>()
+            .ShowChatExportDialog(conversations, _viewModel.ViewModelToken);
+    }
+
+    private void ConversationMore_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_viewModel.SelectedGroup is not { } group)
+            return;
+
+        var isPrivate = group.IsPrivateConversation;
+        CopyConversationIdMenuItem.Content = ConversationTypeClassifier.IsWeCom(group) ? "复制会话 ID" : isPrivate ? "复制 QQ 号" : "复制群号";
+        CopyConversationIdMenuItem.IsEnabled = !string.IsNullOrWhiteSpace(GetConversationCopyId(group));
+        CopyConversationNameMenuItem.Content = isPrivate ? "复制昵称" : "复制群名";
+        CopyConversationNameMenuItem.IsEnabled = !string.IsNullOrWhiteSpace(group.GroupName);
+        ConversationMenu.PlacementTarget = ConversationMoreButton;
+        ConversationMenu.IsOpen = true;
+    }
+
+    private void ConversationMenu_DismissRequested(object? sender, Material3Expressive.Foundation.Overlays.DismissRequestedEventArgs e)
+    {
+        ConversationMenu.IsOpen = false;
+    }
+
+    private async void CopyConversationId_Click(object? sender, RoutedEventArgs e)
+    {
+        ConversationMenu.IsOpen = false;
+        if (_viewModel.SelectedGroup is { } group && GetConversationCopyId(group) is { Length: > 0 } id)
         {
-            if (requestId == _messageToastRequestId)
-                MessageToastBorder.IsVisible = false;
-        });
+            await CopyTextToClipboard(id);
+            ShowMessageToast("已复制");
+        }
+    }
+
+    private async void CopyConversationName_Click(object? sender, RoutedEventArgs e)
+    {
+        ConversationMenu.IsOpen = false;
+        if (_viewModel.SelectedGroup?.GroupName is { Length: > 0 } name)
+        {
+            await CopyTextToClipboard(name);
+            ShowMessageToast("已复制");
+        }
+    }
+
+    private async void JumpToEarliestMenu_Click(object? sender, RoutedEventArgs e)
+    {
+        ConversationMenu.IsOpen = false;
+        await _viewModel.ReturnToEarliestMessagesAsync();
+    }
+
+    private async void ReturnToLatestMenu_Click(object? sender, RoutedEventArgs e)
+    {
+        ConversationMenu.IsOpen = false;
+        await _viewModel.ReturnToLatestMessagesAsync();
     }
 
     private async Task CopyImageToClipboard(string? imagePath)
@@ -2387,13 +2768,10 @@ public partial class MessageTab : UserControl
         await _clipboard.SetFileAsync(this, filePath);
     }
 
-    private async Task ShowImagePreviewDialog(string imagePath)
+    private Task ShowImagePreviewDialog(string imagePath)
     {
-        if (TopLevel.GetTopLevel(this) is not Window owner)
-            return;
-
-        var dialog = new ImagePreviewDialog(imagePath);
-        await dialog.ShowDialog(owner);
+        App.Host.Services.GetRequiredService<IDialogService>().ShowImage(imagePath);
+        return Task.CompletedTask;
     }
 
     private async Task OpenUriAsync(string url)
@@ -2442,12 +2820,7 @@ public partial class MessageTab : UserControl
         ForwardedMessageCard card,
         IReadOnlyList<AvaQQMessage> forwardedMessages)
     {
-        if (TopLevel.GetTopLevel(this) is not Window owner)
-            return Task.CompletedTask;
-
-        var dialog = new ForwardedMessageDialog(card, forwardedMessages);
-        dialog.Show(owner);
-        return Task.CompletedTask;
+        return App.Host.Services.GetRequiredService<IDialogService>().ShowForwardedMessages(card, forwardedMessages);
     }
 
     private static void ShowProtobufAnalyzer(string protobufBase64)

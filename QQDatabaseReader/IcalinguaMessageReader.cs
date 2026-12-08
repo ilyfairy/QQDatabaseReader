@@ -16,6 +16,7 @@ public sealed class IcalinguaMessageReader : IQQDatabase
     private const int SearchScanBatchSize = 500;
     private const int MaxSearchCursorSeenKeys = 8192;
     private const string UnifiedMessagesTableName = "messages";
+    private static readonly Regex SelfUinFileNameRegex = new(@"^eqq(\d+)", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
     private readonly Dictionary<long, string> _legacyMessageTables = new();
     private readonly Dictionary<string, HashSet<string>> _tableColumns = new(StringComparer.OrdinalIgnoreCase);
 
@@ -28,6 +29,11 @@ public sealed class IcalinguaMessageReader : IQQDatabase
     {
         RawDatabase = new RawDatabase(databaseFilePath);
         DataPath = string.IsNullOrWhiteSpace(dataPath) ? null : dataPath;
+        var selfUinMatch = SelfUinFileNameRegex.Match(Path.GetFileName(databaseFilePath));
+        SelfUin = selfUinMatch.Success &&
+                  uint.TryParse(selfUinMatch.Groups[1].ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture, out var selfUin)
+            ? selfUin
+            : 0;
     }
 
     public QQDatabaseType DatabaseType => QQDatabaseType.IcalinguaMessage;
@@ -37,6 +43,12 @@ public sealed class IcalinguaMessageReader : IQQDatabase
     public RawDatabase RawDatabase { get; }
 
     public string? DataPath { get; }
+
+    /// <summary>
+    /// 本人 QQ 号, 取自库文件名 eqq&lt;号码&gt;[_n].db; 文件改过名时为 0.
+    /// 消息的 <see cref="IcalinguaMessageRecord.SenderId"/> 等于它 (且不是系统消息) 就是本人发的
+    /// </summary>
+    public uint SelfUin { get; }
 
     public void Initialize()
     {

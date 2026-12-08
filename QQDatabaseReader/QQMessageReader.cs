@@ -104,6 +104,15 @@ public partial class QQMessageReader : IQQDatabase
     }
 
 
+    /// <summary>
+    /// 本人 (库所属账号) 的 nt_uid: 先看最近联系人表, 再抽样私聊消息; 认不出返回 null.
+    /// 消息的 <see cref="GroupMessage.SenderUid"/> 等于它就是本人发的
+    /// </summary>
+    public string? ResolveSelfUid() => QQNtSelfUidResolver.Resolve(RawDatabase.Database, Schema);
+
+    /// <summary>QQ 号换 nt_uid (nt_uid_mapping_table, 新版 QQNT 才有 QQ 号列); 查不到或不唯一返回 null</summary>
+    public string? FindUidByUin(long uin) => QQNtSelfUidResolver.FindUidByUin(RawDatabase.Database, Schema, uin);
+
     public void Dispose()
     {
         DbContext?.Dispose();
@@ -162,6 +171,12 @@ public class QQAndroidMessageReader : IQQDatabase
             throw;
         }
     }
+
+    /// <inheritdoc cref="QQMessageReader.ResolveSelfUid"/>
+    public string? ResolveSelfUid() => QQNtSelfUidResolver.Resolve(RawDatabase.Database, Schema);
+
+    /// <inheritdoc cref="QQMessageReader.FindUidByUin"/>
+    public string? FindUidByUin(long uin) => QQNtSelfUidResolver.FindUidByUin(RawDatabase.Database, Schema, uin);
 
     public void Dispose()
     {
@@ -1826,6 +1841,37 @@ public class QQProfileInfoReader : IQQDatabase
 
             _uinByUid[uid] = uin;
             return uin;
+        }
+    }
+
+    /// <summary>
+    /// QQ 号换 nt_uid: 按资料表 1002 (QQ 号) 列的索引查, 只对应一个 uid 时返回, 查不到或不唯一返回 null.
+    /// 安卓 QQNT 的资料表里同一个 QQ 号可能有多个 uid
+    /// </summary>
+    public string? FindUidByUin(long uin)
+    {
+        if (uin <= 0 || ProfileInfoTableName is not { } table)
+            return null;
+
+        lock (_uinLookupLock)
+        {
+            var database = RawDatabase.Database;
+            var sql = $"SELECT DISTINCT [1000] FROM \"{table}\" WHERE [1002] = ?1 AND [1000] <> '' LIMIT 2";
+            if (SQLitePCL.raw.sqlite3_prepare_v2(database, sql, out var statement) != SQLitePCL.raw.SQLITE_OK)
+                throw new InvalidOperationException(SQLitePCL.raw.sqlite3_errmsg(database).utf8_to_string());
+
+            try
+            {
+                SQLitePCL.raw.sqlite3_bind_int64(statement, 1, uin);
+                var uids = new List<string>(2);
+                while (SQLitePCL.raw.sqlite3_step(statement) == SQLitePCL.raw.SQLITE_ROW)
+                    uids.Add(SQLitePCL.raw.sqlite3_column_text(statement, 0).utf8_to_string());
+                return uids.Count == 1 ? uids[0] : null;
+            }
+            finally
+            {
+                SQLitePCL.raw.sqlite3_finalize(statement);
+            }
         }
     }
 

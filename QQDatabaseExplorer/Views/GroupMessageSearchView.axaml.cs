@@ -33,7 +33,21 @@ public partial class GroupMessageSearchView : UserControl
         InitializeComponent();
 
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
-        AttachedToVisualTree += (_, _) => AttachScrollViewers();
+        GroupFilterTextBox.AddHandler(KeyDownEvent, GroupFilterTextBox_KeyDown, RoutingStrategies.Tunnel);
+        GroupFilterTextBox.GotFocus += (_, _) =>
+        {
+            _viewModel.UpdateFilterSuggestions();
+            UpdateFilterSuggestionPopup();
+        };
+        GroupFilterTextBox.LostFocus += (_, _) => Dispatcher.UIThread.Post(UpdateFilterSuggestionPopup, DispatcherPriority.Background);
+        FilterSuggestionPopup.Closed += (_, _) =>
+        {
+            // 点浮层外面 (轻触关闭) 时清掉建议, 再次输入或聚焦时重新列出
+            if (!GroupFilterTextBox.IsKeyboardFocusWithin)
+                _viewModel.DismissFilterSuggestions();
+        };
+        // 页面初始是隐藏的, 列表模板 (及其 ScrollViewer) 要第一次显示后才存在
+        SearchResultListBox.TemplateApplied += (_, _) => AttachScrollViewers();
     }
 
     private async void QueryTextBox_KeyDown(object? sender, KeyEventArgs e)
@@ -45,16 +59,97 @@ public partial class GroupMessageSearchView : UserControl
         await _viewModel.Search();
     }
 
-    private async void SearchResultItem_DoubleTapped(object? sender, TappedEventArgs e)
+    private void ClearQuery_Click(object? sender, RoutedEventArgs e)
     {
-        var result = sender is Control { DataContext: AvaGroupMessageSearchResult item }
-            ? item
-            : FindSearchResult(e.Source);
-        if (result is null)
+        _viewModel.Clear();
+        QueryTextBox.Focus();
+    }
+
+    // 上下键在补全建议间移动, 回车填入选中的建议; 没选建议时回车重新搜索, 使过滤生效. Esc 收起建议.
+    // 在隧道阶段处理, 否则上下键先被输入框拿去移动光标
+    private async void GroupFilterTextBox_KeyDown(object? sender, KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Key.Down when _viewModel.HasFilterSuggestions:
+                e.Handled = true;
+                _viewModel.MoveFilterSuggestionHighlight(1);
+                return;
+            case Key.Up when _viewModel.HasFilterSuggestions:
+                e.Handled = true;
+                _viewModel.MoveFilterSuggestionHighlight(-1);
+                return;
+            case Key.Escape when _viewModel.HasFilterSuggestions:
+                e.Handled = true;
+                _viewModel.DismissFilterSuggestions();
+                return;
+            case Key.Enter:
+                e.Handled = true;
+                if (_viewModel.HighlightedFilterSuggestion is { } suggestion)
+                    await _viewModel.ApplyFilterSuggestionAsync(suggestion);
+                else
+                {
+                    _viewModel.DismissFilterSuggestions();
+                    await _viewModel.Search();
+                }
+
+                return;
+        }
+    }
+
+    private async void FilterSuggestion_Click(object? sender, RoutedEventArgs e)
+    {
+        if (!ReferenceEquals(e.Source, sender) || sender is not Control { DataContext: SearchFilterSuggestion suggestion })
+            return;
+
+        await _viewModel.ApplyFilterSuggestionAsync(suggestion);
+        GroupFilterTextBox.Focus();
+        GroupFilterTextBox.CaretIndex = GroupFilterTextBox.Text?.Length ?? 0;
+    }
+
+    /// <summary>有建议且焦点在过滤框 (或正在点浮层) 时打开浮层</summary>
+    private void UpdateFilterSuggestionPopup()
+    {
+        var show = _viewModel.HasFilterSuggestions &&
+                   (GroupFilterTextBox.IsKeyboardFocusWithin || FilterSuggestionPanel.IsPointerOver);
+        if (FilterSuggestionPopup.IsOpen != show)
+            FilterSuggestionPopup.IsOpen = show;
+    }
+
+    private async void LocateResult_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Control { DataContext: AvaGroupMessageSearchResult result })
             return;
 
         e.Handled = true;
         await _viewModel.OpenResultInMessageTabAsync(result);
+    }
+
+    // 在选中的卡片上按回车和双击效果相同
+    private async void SearchResultListBox_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || SearchResultListBox.SelectedItem is not AvaGroupMessageSearchResult result)
+            return;
+
+        e.Handled = true;
+        await _viewModel.OpenResultInMessageTabAsync(result);
+    }
+
+    // 双击卡片和回车效果相同; 双击行尾的定位按钮已经由按钮自己处理
+    private async void SearchResultListBox_DoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (IsInsideButton(e.Source) || FindSearchResult(e.Source) is not { } result)
+            return;
+
+        e.Handled = true;
+        await _viewModel.OpenResultInMessageTabAsync(result);
+    }
+
+    // 点击会话行选中它, 右边显示它的结果. 行内控件冒泡上来的 Click 不算
+    private void SearchGroupItem_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: AvaGroupMessageSearchGroup group } && ReferenceEquals(e.Source, sender))
+            _viewModel.SelectedGroup = group;
     }
 
     private void AttachScrollViewers()
@@ -84,6 +179,9 @@ public partial class GroupMessageSearchView : UserControl
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(GroupMessageSearchViewModel.HasFilterSuggestions))
+            UpdateFilterSuggestionPopup();
+
         if (e.PropertyName == nameof(GroupMessageSearchViewModel.SelectedGroup))
         {
             ResetResultScrollToTop();
@@ -117,15 +215,15 @@ public partial class GroupMessageSearchView : UserControl
         _resultScrollViewer.Offset = _resultScrollViewer.Offset.WithY(0);
     }
 
-    private void SearchResultItem_ContextRequested(object? sender, ContextRequestedEventArgs e)
+    // 右键卡片 (含内边距) 时先选中它, 菜单在鼠标位置打开
+    private void SearchResultListBox_ContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        var result = sender is Control { DataContext: AvaGroupMessageSearchResult item }
-            ? item
-            : FindSearchResult(e.Source);
-        if (result is null || sender is not Control owner)
+        if ((e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true) is not
+            { DataContext: AvaGroupMessageSearchResult result } owner)
             return;
 
         e.Handled = true;
+        SearchResultListBox.SelectedItem = result;
 
         var copyMenuItem = new MenuItem
         {
@@ -143,15 +241,8 @@ public partial class GroupMessageSearchView : UserControl
             Header = "定位到聊天消息",
             IsEnabled = result.CanLocate,
         };
+        // 目标被消息页的筛选排除时, 定位会自动清除那个会话的筛选 (MessageTabViewModel.JumpToConversationMessageAsync)
         locateMenuItem.Click += async (_, _) => await _viewModel.OpenResultInMessageTabAsync(result);
-
-        var locateAndClearFilterMenuItem = new MenuItem
-        {
-            Header = "定位到聊天消息并清除筛选",
-            IsEnabled = result.CanLocate,
-        };
-        locateAndClearFilterMenuItem.Click += async (_, _) =>
-            await _viewModel.OpenResultInMessageTabAndClearFilterAsync(result);
 
         var contextMenu = new ContextMenu
         {
@@ -160,7 +251,6 @@ public partial class GroupMessageSearchView : UserControl
                 copyMenuItem,
                 new Separator(),
                 locateMenuItem,
-                locateAndClearFilterMenuItem,
             },
         };
 
@@ -207,6 +297,11 @@ public partial class GroupMessageSearchView : UserControl
                 .FirstOrDefault(),
             _ => null,
         };
+    }
+
+    private static bool IsInsideButton(object? source)
+    {
+        return source is Visual visual && visual.FindAncestorOfType<Button>(includeSelf: true) is not null;
     }
 
     private static AvaGroupMessageSearchGroup? FindSearchGroup(object? source)

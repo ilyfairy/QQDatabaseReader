@@ -196,7 +196,7 @@ internal sealed class MessageJumpTargetResolver
 
         return targetMessage is null
             ? null
-            : MessageRecordFactory.FromIcalingua(targetMessage, conversation);
+            : MessageRecordFactory.FromIcalingua(targetMessage, conversation, icalinguaDatabases.GetSelfUin(targetMessage.MessageId));
     }
 
     public MessageRecord? ResolvePCQQReplyTarget(
@@ -220,7 +220,7 @@ internal sealed class MessageJumpTargetResolver
 
         return targetMessage is null
             ? null
-            : MessageRecordFactory.FromPCQQ(targetMessage, conversation);
+            : MessageRecordFactory.FromPCQQ(targetMessage, conversation, _databaseSource.PCQQSelfUin);
     }
 
     private MessageRecord? SelectMessageRecordJumpTarget(

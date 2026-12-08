@@ -76,6 +76,12 @@ public sealed partial class WeComMessageReader : IQQDatabase
 
     public long MessageCount { get { lock (_gate) return _headers.Count; } }
 
+    /// <summary>
+    /// 当前账号 (本人) 的用户编号, 取自账号目录名, 打开前或认不出时为 0.
+    /// 消息的 <see cref="WeComMessage.SenderId"/> 等于它 (且不是系统消息) 就是本人发的
+    /// </summary>
+    public long CurrentUserId => _metadata is { } metadata ? metadata.CurrentUserId : 0;
+
     /// <summary>当前账号的名字；user.db 里没有时用账号目录名。</summary>
     public string AccountName =>
         _metadata is { } metadata && metadata.ParticipantName(metadata.CurrentUserId) is var name && name != "我"

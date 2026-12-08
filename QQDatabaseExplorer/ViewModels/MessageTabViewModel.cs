@@ -57,6 +57,9 @@ public partial class MessageTabViewModel : ViewModelBase
     private readonly ObservableRingBuffer<AvaQQMessage> _messages = new();
 
     public NotifyCollectionChangedSynchronizedViewList<AvaQQGroup> Groups { get; }
+
+    /// <summary>所有已打开的会话, 不受会话列表的搜索和群聊/私聊筛选影响 (搜索页过滤框的补全用)</summary>
+    public IReadOnlyList<AvaQQGroup> AllConversations => _groups;
     public NotifyCollectionChangedSynchronizedViewList<AvaQQMessage> Messages { get; }
 
     public Views.MessageTab? View { get; set; }
@@ -93,8 +96,6 @@ public partial class MessageTabViewModel : ViewModelBase
     public IReadOnlyList<AvaQQMessage> SelectedMessages => _messageSelection.SelectedMessages;
 
     public bool HasMessageFilter => !MessageFilter.IsEmpty;
-
-    public string MessageFilterSummary => MessageFilterState.FormatSummary(MessageFilter);
 
     public bool ShowMessageEmptyState =>
         SelectedGroup is not null &&
@@ -405,7 +406,6 @@ public partial class MessageTabViewModel : ViewModelBase
     partial void OnMessageFilterChanged(MessageFilterCriteria value)
     {
         OnPropertyChanged(nameof(HasMessageFilter));
-        OnPropertyChanged(nameof(MessageFilterSummary));
         OnPropertyChanged(nameof(ShowMessageEmptyState));
     }
 
@@ -467,22 +467,6 @@ public partial class MessageTabViewModel : ViewModelBase
     public void ClearMessageSelection()
     {
         UpdateMessageSelectionState(_messageSelection.ClearMessageSelection());
-    }
-
-    public async Task OpenMessageFilterDialogAsync()
-    {
-        if (SelectedGroup is not { } conversation)
-            return;
-
-        var request = _messageFilterOptionProvider.CreateDialogRequest(
-            conversation,
-            MessageFilter,
-            _senderCache.GetSenderFilterCandidates(conversation));
-        var filter = await _dialogService.ShowMessageFilterDialog(request, ViewModelToken);
-        if (filter is null)
-            return;
-
-        await ApplyMessageFilterAsync(conversation, filter);
     }
 
     public async Task ClearMessageFilterAsync()
@@ -562,7 +546,8 @@ public partial class MessageTabViewModel : ViewModelBase
 
     private void RefreshFilteredGroups()
     {
-        _conversationList.RefreshFilteredGroups(GroupSearchText);
+        _conversationList.RefreshFilteredGroups(GroupSearchText, ConversationKind);
+        OnPropertyChanged(nameof(ConversationCountText));
     }
 
     private static bool IsValidConversation(AvaQQGroup group)

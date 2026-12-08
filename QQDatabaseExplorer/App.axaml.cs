@@ -1,3 +1,4 @@
+using System;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -20,6 +21,10 @@ public partial class App : Application
     {
         SmoothScrollViewer.Initialize();
         AvaloniaXamlLoader.Load(this);
+
+        // 标题栏左边留白: macOS 的红绿灯按钮在左上角, 要让出位置. 样式 Setter 里的 OnPlatform 运行时是字符串, 所以在这里设置
+        M3Palette.Attach(this);
+        Resources["WindowTitleInset"] = OperatingSystem.IsMacOS() ? new Thickness(84, 0, 0, 0) : new Thickness(20, 0, 0, 0);
     }
 
     public override void OnFrameworkInitializationCompleted()
@@ -30,6 +35,7 @@ public partial class App : Application
         builder.Services.AddSingleton<ViewModelTokenService>();
         builder.Services.AddSingleton<ConfigService>();
         builder.Services.AddSingleton<AppSettingsService>();
+        builder.Services.AddSingleton<ThemeService>();
         builder.Services.AddSingleton<DatabaseConfigApplicationService>();
         builder.Services.AddSingleton<IDialogService, DialogService>();
         builder.Services.AddSingleton<IClipboardService, ClipboardService>();
@@ -68,14 +74,12 @@ public partial class App : Application
         builder.Services.AddScoped<ProtobufAnalyzerDialog>();
         builder.Services.AddScoped<ProtobufAnalyzerDialogViewModel>();
 
-        builder.Services.AddScoped<MessageFilterDialog>();
-        builder.Services.AddScoped<MessageFilterDialogViewModel>();
-
         builder.Services.AddScoped<ChatExportDialog>();
         builder.Services.AddScoped<ChatExportDialogViewModel>();
 
         Host = builder.Build();
         Host.Services.GetRequiredService<AppSettingsService>().Load();
+        Host.Services.GetRequiredService<ThemeService>().Apply();
 
         Host.Start();
 

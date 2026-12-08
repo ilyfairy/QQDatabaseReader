@@ -14,6 +14,10 @@ public sealed class PCQQMessageReader : IQQDatabase
     private const int MessageSequenceRowIdCacheCapacity = 8192;
     internal const int MaxSearchScanRowsPerPage = 5000;
     private const int SearchScanBatchSize = 500;
+    private const uint MinUserUin = 10001;
+    private const uint MaxSystemUin = 100000;
+    private const int MaxSelfUinSampleTables = 64;
+    private const int SelfUinSampleRowsPerTable = 32;
 
     private static readonly Regex ConversationTableRegex = new(
         @"^(?<kind>group|buddy)_(?<id>\d+)$",
@@ -765,6 +769,62 @@ public sealed class PCQQMessageReader : IQQDatabase
                InfoDatabase.TryGetContact(uin, out var contact)
             ? contact.DisplayName
             : null;
+    }
+
+    /// <summary>
+    /// 本人 QQ 号: 先用路径上 Tencent Files\&lt;号码&gt;\ 的 <see cref="CurrentUin"/>; 改了名的备份目录里没有时,
+    /// 抽样 buddy_&lt;对方号码&gt; 表按 rowid 取的最近几十条消息, 不是对方发的就是本人 (100000 以下的系统号不算).
+    /// 认不出返回 0. 消息的 <see cref="PCQQMessageRecord.SenderUin"/> 等于它就是本人发的
+    /// </summary>
+    public uint ResolveSelfUin()
+    {
+        if (CurrentUin >= MinUserUin)
+            return CurrentUin;
+
+        EnsureConnection();
+        var tables = new List<(string TableName, uint PeerUin)>();
+        using (var command = _connection!.CreateCommand())
+        {
+            command.CommandText = """
+                SELECT name
+                FROM sqlite_master
+                WHERE type = 'table' AND name LIKE 'buddy\_%' ESCAPE '\'
+                ORDER BY name
+                """;
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                var match = ConversationTableRegex.Match(reader.GetString(0));
+                if (match.Success &&
+                    uint.TryParse(match.Groups["id"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var peerUin))
+                {
+                    tables.Add((match.Value, peerUin));
+                }
+            }
+        }
+
+        // 表多时均匀抽样, 每个表只按 rowid 倒序取几十行
+        var sampleCount = Math.Min(tables.Count, MaxSelfUinSampleTables);
+        var votes = new Dictionary<uint, int>();
+        for (var sample = 0; sample < sampleCount; sample++)
+        {
+            var (tableName, peerUin) = tables[(int)((long)sample * tables.Count / sampleCount)];
+            using var command = _connection!.CreateCommand();
+            command.CommandText = $"SELECT SenderUin FROM {QuoteIdent(tableName)} ORDER BY rowid DESC LIMIT {SelfUinSampleRowsPerTable}";
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                var senderUin = reader.IsDBNull(0) ? 0 : unchecked((uint)reader.GetInt64(0));
+                if (senderUin > MaxSystemUin && senderUin != peerUin)
+                    votes[senderUin] = votes.GetValueOrDefault(senderUin) + 1;
+            }
+        }
+
+        if (votes.Count == 0)
+            return 0;
+
+        var top = votes.MaxBy(static pair => pair.Value);
+        return top.Value * 10 >= votes.Values.Sum() * 9 ? top.Key : 0;
     }
 
     private static uint TryGetCurrentUin(string databaseFilePath)

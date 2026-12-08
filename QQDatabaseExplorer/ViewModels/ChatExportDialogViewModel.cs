@@ -79,12 +79,64 @@ public partial class ChatExportDialogViewModel : ViewModelBase
     [ObservableProperty]
     public partial string CompletedText { get; set; } = string.Empty;
 
+    /// <summary>导出失败: 结果行用错误色</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsResultSuccess))]
+    public partial bool IsResultError { get; set; }
+
+    /// <summary>导出已取消: 结果行用次要文字色</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsResultSuccess))]
+    public partial bool IsResultCancelled { get; set; }
+
     public string ConversationSummary => Conversations.Count switch
     {
         0 => string.Empty,
         1 => Conversations[0].DisplayName,
         _ => $"已选择 {Conversations.Count} 个聊天",
     };
+
+    /// <summary>对话框顶部的头像, 多选时最多叠三个</summary>
+    public IReadOnlyList<AvaQQGroup> SummaryConversations => Conversations.Take(3).ToArray();
+
+    public bool IsSingleConversation => Conversations.Count == 1;
+
+    public string ConversationSubtitle => Conversations.Count switch
+    {
+        0 => string.Empty,
+        1 => Conversations[0].HeaderSubtitle,
+        <= 3 => string.Join(", ", Conversations.Select(static item => item.DisplayName)),
+        _ => string.Join(", ", Conversations.Take(3).Select(static item => item.DisplayName)) + " 等",
+    };
+
+    public bool IsHtmlFormat
+    {
+        get => SelectedFormat == ChatExportFormat.Html;
+        set => SelectFormatWhen(value, ChatExportFormat.Html);
+    }
+
+    public bool IsMarkdownFormat
+    {
+        get => SelectedFormat == ChatExportFormat.Markdown;
+        set => SelectFormatWhen(value, ChatExportFormat.Markdown);
+    }
+
+    public bool IsJsonFormat
+    {
+        get => SelectedFormat == ChatExportFormat.Json;
+        set => SelectFormatWhen(value, ChatExportFormat.Json);
+    }
+
+    public bool IsSeparateMode => SelectedMode == ChatExportMode.Separate;
+
+    public bool IsMergedMode => SelectedMode == ChatExportMode.Merged;
+
+    /// <summary>进度条的值 (0~1)</summary>
+    public double ProgressFraction => Math.Clamp(ProgressValue / 100d, 0d, 1d);
+
+    public bool IsResultSuccess => HasCompletedText && !IsResultError && !IsResultCancelled;
+
+    public bool CanEditOptions => !IsExporting;
 
     public bool CanStartExport => Conversations.Count > 0 &&
                                   !IsExporting &&
@@ -93,7 +145,6 @@ public partial class ChatExportDialogViewModel : ViewModelBase
     public Dictionary<ChatExportFormat, string> ExportFormats { get; } = new()
     {
         { ChatExportFormat.Html, "HTML 文件夹" },
-        { ChatExportFormat.Mhtml, "MHTML 单文件" },
         { ChatExportFormat.Markdown, "Markdown" },
         { ChatExportFormat.Json, "仅 JSON 数据" },
     };
@@ -109,13 +160,12 @@ public partial class ChatExportDialogViewModel : ViewModelBase
     public string FormatDescription => SelectedFormat switch
     {
         ChatExportFormat.Html => "HTML 文件夹: index.html + resources",
-        ChatExportFormat.Mhtml => "MHTML 单文件: index.mhtml",
         ChatExportFormat.Markdown => "Markdown: chat.md + resources",
         ChatExportFormat.Json => "仅 JSON 数据: chat.json",
         _ => string.Empty,
     };
 
-    public bool ShowContentOptions => SelectedFormat is ChatExportFormat.Html or ChatExportFormat.Mhtml or ChatExportFormat.Markdown;
+    public bool ShowContentOptions => SelectedFormat is ChatExportFormat.Html or ChatExportFormat.Markdown;
 
     public bool HasResult => Result is not null;
 
@@ -136,9 +186,69 @@ public partial class ChatExportDialogViewModel : ViewModelBase
         CompletedText = string.Empty;
         Result = null;
         ResultDirectory = null;
+        IsResultError = false;
+        IsResultCancelled = false;
         OnPropertyChanged(nameof(ConversationSummary));
+        OnPropertyChanged(nameof(ConversationSubtitle));
+        OnPropertyChanged(nameof(SummaryConversations));
+        OnPropertyChanged(nameof(IsSingleConversation));
         OnPropertyChanged(nameof(ShowExportMode));
         OnPropertyChanged(nameof(CanStartExport));
+    }
+
+    [RelayCommand]
+    private void SelectMode(ChatExportMode mode)
+    {
+        if (!IsExporting)
+            SelectedMode = mode;
+    }
+
+    /// <summary>导出内容的筛选标签, 参数是内容名</summary>
+    [RelayCommand]
+    private void ToggleContent(string? content)
+    {
+        if (IsExporting)
+            return;
+
+        switch (content)
+        {
+            case "avatars":
+                IncludeAvatars = !IncludeAvatars;
+                break;
+            case "images":
+                IncludeImages = !IncludeImages;
+                break;
+            case "voice":
+                IncludeVoice = !IncludeVoice;
+                break;
+            case "videos":
+                IncludeVideos = !IncludeVideos;
+                break;
+            case "files":
+                IncludeFiles = !IncludeFiles;
+                break;
+            case "faces":
+                IncludeFaceAssets = !IncludeFaceAssets;
+                break;
+        }
+    }
+
+    // 格式卡片是单选按钮: 选中时写回格式, 取消选中 (选了别的卡片) 时不用处理
+    private void SelectFormatWhen(bool selected, ChatExportFormat format)
+    {
+        if (selected && !IsExporting)
+            SelectedFormat = format;
+    }
+
+    partial void OnSelectedModeChanged(ChatExportMode value)
+    {
+        OnPropertyChanged(nameof(IsSeparateMode));
+        OnPropertyChanged(nameof(IsMergedMode));
+    }
+
+    partial void OnProgressValueChanged(double value)
+    {
+        OnPropertyChanged(nameof(ProgressFraction));
     }
 
     partial void OnOutputDirectoryChanged(string value)
@@ -150,16 +260,21 @@ public partial class ChatExportDialogViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(FormatDescription));
         OnPropertyChanged(nameof(ShowContentOptions));
+        OnPropertyChanged(nameof(IsHtmlFormat));
+        OnPropertyChanged(nameof(IsMarkdownFormat));
+        OnPropertyChanged(nameof(IsJsonFormat));
     }
 
     partial void OnIsExportingChanged(bool value)
     {
         OnPropertyChanged(nameof(CanStartExport));
+        OnPropertyChanged(nameof(CanEditOptions));
     }
 
     partial void OnCompletedTextChanged(string value)
     {
         OnPropertyChanged(nameof(HasCompletedText));
+        OnPropertyChanged(nameof(IsResultSuccess));
     }
 
     [RelayCommand]
@@ -174,6 +289,8 @@ public partial class ChatExportDialogViewModel : ViewModelBase
         _exportCancellationTokenSource = exportCancellation;
 
         IsExporting = true;
+        IsResultError = false;
+        IsResultCancelled = false;
         CompletedText = string.Empty;
         Result = null;
         ResultDirectory = null;
@@ -257,6 +374,7 @@ public partial class ChatExportDialogViewModel : ViewModelBase
             ProgressCountText = string.Empty;
             IsProgressIndeterminate = false;
             ProgressValue = 0;
+            IsResultCancelled = true;
             CompletedText = "导出已取消";
         }
         catch (Exception ex)
@@ -268,6 +386,7 @@ public partial class ChatExportDialogViewModel : ViewModelBase
             ProgressCountText = string.Empty;
             IsProgressIndeterminate = false;
             ProgressValue = 0;
+            IsResultError = true;
             CompletedText = "导出失败";
             await _dialogService.ShowMessageBox(
                 $"导出聊天记录失败:\n{ex.Message}",

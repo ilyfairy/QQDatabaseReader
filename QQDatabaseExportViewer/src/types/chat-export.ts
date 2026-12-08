@@ -128,6 +128,8 @@ export interface ChatExportMessage {
   sender: ChatExportParticipantRef
   isSystemHint: boolean
   isRecalled: boolean
+  /** 数据库所属账号 (本人) 发的; 旧导出没有这个字段, 按 false 处理 */
+  isOwn?: boolean
   displayText: string
   reply?: ChatExportReply | null
   segments: ChatExportSegment[]

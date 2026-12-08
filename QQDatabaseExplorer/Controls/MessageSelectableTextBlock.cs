@@ -20,9 +20,8 @@ namespace QQDatabaseExplorer.Controls;
 
 public class MessageSelectableTextBlock : SelectableTextBlock, ICustomHitTest
 {
-    private const double DrawableRunWrapSlack = 1d / 1024d;
+    private const double TextWrapSlack = 1;
     private const double ClickMovementThreshold = 4;
-    private static readonly IBrush DefaultSelectionBrush = new SolidColorBrush(Color.FromArgb(120, 0, 120, 215));
     private static readonly Cursor IBeamCursor = new(StandardCursorType.Ibeam);
     private static readonly Cursor HandCursor = new(StandardCursorType.Hand);
     private static readonly Cursor ArrowCursor = new(StandardCursorType.Arrow);
@@ -31,6 +30,8 @@ public class MessageSelectableTextBlock : SelectableTextBlock, ICustomHitTest
     private readonly Dictionary<MessageMediaRun, Rect> _mediaBounds = new();
 
     private TopLevel? _keyboardHost;
+    private Color? _layoutBackdrop;
+    private bool _hasAccentRuns;
     private bool _isOpeningLink;
     private bool _isPointerOver;
     private Point? _voicePointerPressedPosition;
@@ -41,8 +42,31 @@ public class MessageSelectableTextBlock : SelectableTextBlock, ICustomHitTest
     {
         BackgroundProperty.OverrideDefaultValue<MessageSelectableTextBlock>(Brushes.Transparent);
         CursorProperty.OverrideDefaultValue<MessageSelectableTextBlock>(IBeamCursor);
-        SelectionBrushProperty.OverrideDefaultValue<MessageSelectableTextBlock>(DefaultSelectionBrush);
         TextAlignmentProperty.OverrideDefaultValue<MessageSelectableTextBlock>(TextAlignment.Left);
+    }
+
+    /// <summary>
+    /// 链接和 @提及 的颜色. 由主题 (Styles/MessageContent.axaml) 设置, 换配色时文字会重绘
+    /// </summary>
+    public static readonly StyledProperty<IBrush?> LinkForegroundProperty =
+        AvaloniaProperty.Register<MessageSelectableTextBlock, IBrush?>(nameof(LinkForeground));
+
+    /// <summary>
+    /// 警告和不支持内容的颜色, 即主题的 error 角色
+    /// </summary>
+    public static readonly StyledProperty<IBrush?> WarningForegroundProperty =
+        AvaloniaProperty.Register<MessageSelectableTextBlock, IBrush?>(nameof(WarningForeground));
+
+    public IBrush? LinkForeground
+    {
+        get => GetValue(LinkForegroundProperty);
+        set => SetValue(LinkForegroundProperty, value);
+    }
+
+    public IBrush? WarningForeground
+    {
+        get => GetValue(WarningForegroundProperty);
+        set => SetValue(WarningForegroundProperty, value);
     }
 
     public MessageRenderDocument Document { get; private set; } = MessageRenderDocument.Empty;
@@ -92,9 +116,10 @@ public class MessageSelectableTextBlock : SelectableTextBlock, ICustomHitTest
 
     protected override TextLayout CreateTextLayout(string? text)
     {
-        var fontFamily = Equals(FontFamily, FontFamily.Default)
-            ? MessageInlineRenderer.TextFontFamily
-            : FontFamily;
+        // 链接和警告颜色要和文字背后的颜色 (气泡) 比对
+        _layoutBackdrop = MessageContrast.FindBackdrop(this);
+
+        var fontFamily = MessageInlineRenderer.ResolveTextFontFamily(FontFamily);
         var typeface = new Typeface(fontFamily, FontStyle, FontWeight, FontStretch);
 
         var defaultProperties = new GenericTextRunProperties(
@@ -104,49 +129,74 @@ public class MessageSelectableTextBlock : SelectableTextBlock, ICustomHitTest
             Foreground,
             fontFeatures: FontFeatures);
 
-        var paragraphProperties = new GenericTextParagraphProperties(
-            FlowDirection,
-            TextAlignment,
-            true,
-            false,
-            defaultProperties,
-            TextWrapping,
-            LineHeight,
-            0,
-            LetterSpacing);
+        // 字体层级设了固定行高 (BodyLarge 24), 会把含图片, 语音
+        // 或卡片的行裁成这个高度. 这类文档改用随最高文字段增长的自然行高
+        var lineHeight = HasBlockMedia() ? double.NaN : LineHeight;
 
         var textRuns = BuildTextRuns(defaultProperties);
         var textStyleOverrides = BuildSelectionStyleOverrides(typeface);
         var textSource = new MessageTextSource(textRuns, textStyleOverrides);
         var maxSize = GetFormatterMaxSize();
 
-        return new TextLayout(
-            textSource,
-            paragraphProperties,
-            TextTrimming,
-            maxSize.Width,
-            maxSize.Height,
-            MaxLines);
+        var layout = Layout(lineHeight);
+        // 装饰字符 (颜文字里的泰文, 爪哇文等) 用的后备字体比行高高, 固定行高下会画出行框被裁掉, 改用自然行高
+        if (!double.IsNaN(lineHeight) && TextInkFit.Overflows(layout))
+        {
+            layout.Dispose();
+            layout = Layout(double.NaN);
+        }
+
+        return layout;
+
+        TextLayout Layout(double height)
+        {
+            var paragraphProperties = new GenericTextParagraphProperties(
+                FlowDirection,
+                TextAlignment,
+                true,
+                false,
+                defaultProperties,
+                TextWrapping,
+                height,
+                0,
+                LetterSpacing);
+
+            return new TextLayout(
+                textSource,
+                paragraphProperties,
+                TextTrimming,
+                maxSize.Width,
+                maxSize.Height,
+                MaxLines);
+        }
+    }
+
+    private bool HasBlockMedia()
+    {
+        foreach (var span in Document.MediaSpans)
+        {
+            if (span.Media.Kind != MessageMediaKind.Face)
+                return true;
+        }
+
+        return false;
     }
 
     private Size GetFormatterMaxSize()
     {
         var maxSize = GetMaxSizeFromConstraint();
 
-        if (Document.MediaSpans.Count == 0 ||
-            TextWrapping == TextWrapping.NoWrap ||
+        if (TextWrapping == TextWrapping.NoWrap ||
             !double.IsFinite(maxSize.Width) ||
             maxSize.Width <= 0)
         {
             return maxSize;
         }
 
-        // Avalonia 12.0.2 wraps DrawableTextRun when its right edge is exactly
-        // equal to paragraphWidth. Message media runs are drawable placeholders,
-        // so a naturally measured line like "emoji emoji emoji" can reflow the
-        // last item into a clipped extra line during arrange. A sub-pixel slack
-        // preserves the measured layout without changing visible width.
-        return maxSize.WithWidth(maxSize.Width + DrawableRunWrapSlack);
+        // 排版宽度留一点余量. 气泡按文字的自然宽度排列, 之后重新排版 (比如选中文字) 用的是排列后的宽度,
+        // 经过像素取整可能比文字略窄, 最后一个字会被折到下一行, 而这一行超出控件高度被裁掉, 看起来就是字没了.
+        // 表情等占位段在右边缘正好等于段落宽度时也会被折行 (Avalonia 12), 同样靠这个余量避免
+        return maxSize.WithWidth(maxSize.Width + TextWrapSlack);
     }
 
     protected override Size MeasureOverride(Size availableSize)
@@ -271,6 +321,15 @@ public class MessageSelectableTextBlock : SelectableTextBlock, ICustomHitTest
         Cursor = IBeamCursor;
     }
 
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+
+        // 回收复用的控件可能落到另一种颜色的气泡里, 要重新检查强调色
+        if (_hasAccentRuns)
+            InvalidateTextLayout();
+    }
+
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         DetachKeyboardHost();
@@ -320,6 +379,12 @@ public class MessageSelectableTextBlock : SelectableTextBlock, ICustomHitTest
                 SetDocument(MessageInlineRenderer.CreateDocument(this, segments));
             }
         }
+        else if (change.Property == LinkForegroundProperty ||
+                 change.Property == WarningForegroundProperty)
+        {
+            // 文字段颜色在构建排版时才确定, 所以只需重建排版
+            InvalidateTextLayout();
+        }
     }
 
     private IReadOnlyList<TextRun> BuildTextRuns(TextRunProperties defaultProperties)
@@ -328,8 +393,10 @@ public class MessageSelectableTextBlock : SelectableTextBlock, ICustomHitTest
             return [];
 
         var textRuns = new List<TextRun>(Document.Runs.Count);
+        _hasAccentRuns = false;
         foreach (var run in Document.Runs)
         {
+            _hasAccentRuns |= run.Tone != MessageRenderRunTone.Default;
             if (run.Kind == MessageRenderRunKind.Text)
             {
                 textRuns.Add(new TextCharacters(run.Text, CreateRunProperties(defaultProperties, run)));
@@ -347,7 +414,8 @@ public class MessageSelectableTextBlock : SelectableTextBlock, ICustomHitTest
 
     private TextRunProperties CreateRunProperties(TextRunProperties defaultProperties, MessageRenderRun run)
     {
-        if (run.Foreground is null && !run.IsLink && !run.UsesEmojiFont)
+        var foreground = GetRunForeground(run.Tone);
+        if (foreground is null && !run.IsLink && !run.UsesEmojiFont)
             return defaultProperties;
 
         var typeface = run.UsesEmojiFont
@@ -358,11 +426,23 @@ public class MessageSelectableTextBlock : SelectableTextBlock, ICustomHitTest
             typeface,
             defaultProperties.FontRenderingEmSize,
             run.IsLink ? Avalonia.Media.TextDecorations.Underline : TextDecorations,
-            run.Foreground ?? defaultProperties.ForegroundBrush,
+            foreground ?? defaultProperties.ForegroundBrush,
             defaultProperties.BackgroundBrush,
             defaultProperties.BaselineAlignment,
             defaultProperties.CultureInfo,
             defaultProperties.FontFeatures);
+    }
+
+    private IBrush? GetRunForeground(MessageRenderRunTone tone)
+    {
+        var accent = tone switch
+        {
+            MessageRenderRunTone.Link => LinkForeground,
+            MessageRenderRunTone.Warning => WarningForeground,
+            _ => null,
+        };
+
+        return accent is null ? null : MessageContrast.ReadableAccent(accent, _layoutBackdrop, Foreground);
     }
 
     private IReadOnlyList<ValueSpan<TextRunProperties>>? BuildSelectionStyleOverrides(Typeface typeface)

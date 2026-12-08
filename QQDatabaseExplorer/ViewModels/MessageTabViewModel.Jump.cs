@@ -555,6 +555,31 @@ public partial class MessageTabViewModel
             await View.ScrollToGroupAsync(conversation);
 
         await LoadMessagesAroundAsync(conversation, messageId, messageSeq, loadVersion);
+
+        // 目标消息被这个会话当前的筛选排除了 (加载到的消息里没有它): 清除筛选再定位一次, 并提示.
+        // 以前搜索结果菜单里另有一项 "定位并清除筛选", 没设筛选时两项一样, 合并成这一个
+        if (!clearMessageFilter &&
+            _messageLoadVersion.IsCurrentVersion(loadVersion) &&
+            !_messageFilterState.Get(conversation).IsEmpty &&
+            !ContainsLoadedMessage(messageId, messageSeq))
+        {
+            ClearMessageFilter(conversation);
+            var retryVersion = _messageLoadVersion.BeginNext();
+            await LoadMessagesAroundAsync(conversation, messageId, messageSeq, retryVersion);
+            if (_messageLoadVersion.IsCurrentVersion(retryVersion))
+                View?.ShowMessageToast("这条消息被筛选条件排除了, 已清除筛选");
+        }
+    }
+
+    private bool ContainsLoadedMessage(long messageId, long messageSeq)
+    {
+        foreach (var message in _messages)
+        {
+            if (messageId != 0 ? message.MessageId == messageId : message.MessageSeq == messageSeq)
+                return true;
+        }
+
+        return false;
     }
 
     private void ClearMessageFilter(AvaQQGroup conversation)

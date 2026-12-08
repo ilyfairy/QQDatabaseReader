@@ -38,10 +38,15 @@ internal sealed class ConversationListState
         return string.Equals(_activeConversationKey, conversationKey, StringComparison.Ordinal);
     }
 
-    public void RefreshFilteredGroups(string queryText)
+    public void RefreshFilteredGroups(string queryText, ConversationKindFilter kind = ConversationKindFilter.All)
     {
         var query = queryText.Trim();
-        var nonEmptyGroups = _groups.Where(IsValidConversation);
+        var nonEmptyGroups = _groups.Where(IsValidConversation).Where(group => kind switch
+        {
+            ConversationKindFilter.Group => !group.IsPrivateConversation,
+            ConversationKindFilter.Private => group.IsPrivateConversation,
+            _ => true,
+        });
         var groups = string.IsNullOrWhiteSpace(query)
             ? nonEmptyGroups
             : nonEmptyGroups.Where(group =>

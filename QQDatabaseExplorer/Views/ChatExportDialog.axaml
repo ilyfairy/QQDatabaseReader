@@ -1,137 +1,247 @@
-<Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:vm="using:QQDatabaseExplorer.ViewModels"
-        mc:Ignorable="d"
-        x:Class="QQDatabaseExplorer.Views.ChatExportDialog"
-        x:DataType="vm:ChatExportDialogViewModel"
-        Title="导出聊天记录"
-        Width="520"
-        SizeToContent="Height"
-        MinWidth="480"
-        MaxHeight="720"
-        WindowStartupLocation="CenterOwner">
-    <Border Padding="20">
-        <Grid RowDefinitions="*,Auto" RowSpacing="16">
-            <ScrollViewer
-                Grid.Row="0"
-                HorizontalScrollBarVisibility="Disabled"
-                VerticalScrollBarVisibility="Auto">
-                <StackPanel Spacing="16">
-                    <TextBlock Foreground="#667085" Text="{Binding ConversationSummary}" />
+<UserControl
+    x:Class="QQDatabaseExplorer.Views.ChatExportDialog"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:QQDatabaseExplorer.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:models="using:QQDatabaseExplorer.Models"
+    xmlns:vm="using:QQDatabaseExplorer.ViewModels"
+    MaxHeight="720"
+    x:DataType="vm:ChatExportDialogViewModel"
+    mc:Ignorable="d">
+    <!--  导出聊天记录: 概要, 导出方式, 格式列表, 内容标签, 目录, 进度; 样式在 Styles/Export.axaml  -->
+    <Grid RowDefinitions="Auto,*,Auto">
+        <TextBlock Classes="dialog-title" Text="导出聊天记录" />
 
-                    <StackPanel Spacing="8" IsVisible="{Binding ShowExportMode}">
-                        <TextBlock Foreground="#555" Text="导出方式" />
-                        <ComboBox
-                            Width="180"
-                            HorizontalAlignment="Left"
-                            ItemsSource="{Binding ExportModes}"
-                            DisplayMemberBinding="{Binding Value}"
-                            SelectedValueBinding="{Binding Key}"
-                            SelectedValue="{Binding SelectedMode}" />
+        <ScrollViewer
+            Grid.Row="1"
+            Margin="0,0,-12,0"
+            Padding="0,0,12,0"
+            HorizontalScrollBarVisibility="Disabled"
+            VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="20">
+                <!--  要导出的聊天  -->
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                    <ItemsControl VerticalAlignment="Center" ItemsSource="{Binding SummaryConversations}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" Spacing="-14" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="models:AvaQQGroup">
+                                <Border Classes="export-avatar">
+                                    <controls:AvatarImage
+                                        SourcePath="{Binding AvatarLocalPath}"
+                                        SourceUrl="{Binding AvatarUrl}"
+                                        Stretch="UniformToFill" />
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        Spacing="2">
+                        <TextBlock Classes="export-title" Text="{Binding ConversationSummary}" />
+                        <TextBlock Classes="export-subtitle" Text="{Binding ConversationSubtitle}" />
                     </StackPanel>
+                </Grid>
 
-                    <StackPanel Spacing="8">
-                        <TextBlock Foreground="#555" Text="导出目录" />
-                        <Grid ColumnDefinitions="* Auto" ColumnSpacing="8">
-                            <TextBox
-                                Grid.Column="0"
-                                Text="{Binding OutputDirectory}" />
-                            <Button
-                                Grid.Column="1"
-                                Padding="12,4"
-                                Click="ChooseOutputDirectory_Click"
-                                Content="选择" />
-                        </Grid>
+                <!--  导出方式 (多选聊天时)  -->
+                <StackPanel IsVisible="{Binding ShowExportMode}">
+                    <TextBlock Classes="export-section" Text="导出方式" />
+                    <m3:SingleChoiceSegmentedButtonRow HorizontalAlignment="Left" IsEnabled="{Binding CanEditOptions}">
+                        <m3:SegmentedButton
+                            MinWidth="120"
+                            Command="{Binding SelectModeCommand}"
+                            CommandParameter="{x:Static models:ChatExportMode.Separate}"
+                            Content="独立导出"
+                            IsSelected="{Binding IsSeparateMode}"
+                            ToolTip.Tip="每个聊天导出到自己的文件夹" />
+                        <m3:SegmentedButton
+                            MinWidth="120"
+                            Command="{Binding SelectModeCommand}"
+                            CommandParameter="{x:Static models:ChatExportMode.Merged}"
+                            Content="合并导出"
+                            IsSelected="{Binding IsMergedMode}"
+                            ToolTip.Tip="所有聊天放进同一份导出, 左侧切换" />
+                    </m3:SingleChoiceSegmentedButtonRow>
+                </StackPanel>
+
+                <!--  格式: 竖排的分段列表, 首尾圆角按 GroupIndex 由库处理  -->
+                <StackPanel>
+                    <TextBlock Classes="export-section" Text="格式" />
+                    <StackPanel IsEnabled="{Binding CanEditOptions}" Spacing="{m3:Token {x:Static m3:MaterialTokens+Comp+ListItem.SegmentedGap}}">
+                        <m3:SegmentedListItem
+                            Classes="export-format"
+                            GroupCount="3"
+                            GroupIndex="0"
+                            Click="Format_Click"
+                            Content="HTML 文件夹"
+                            InteractionMode="SingleSelection"
+                            IsSelected="{Binding IsHtmlFormat, Mode=OneWay}"
+                            SupportingContent="离线查看器和资源文件, 用浏览器打开 index.html"
+                            Tag="{x:Static models:ChatExportFormat.Html}">
+                            <m3:SegmentedListItem.LeadingContent>
+                                <Border Classes="export-format-tile">
+                                    <m3:MaterialSymbol Symbol="Html" />
+                                </Border>
+                            </m3:SegmentedListItem.LeadingContent>
+                        </m3:SegmentedListItem>
+                        <m3:SegmentedListItem
+                            Classes="export-format"
+                            Click="Format_Click"
+                            Content="Markdown"
+                            GroupCount="3"
+                            GroupIndex="1"
+                            InteractionMode="SingleSelection"
+                            IsSelected="{Binding IsMarkdownFormat, Mode=OneWay}"
+                            SupportingContent="文本记录和资源文件"
+                            Tag="{x:Static models:ChatExportFormat.Markdown}">
+                            <m3:SegmentedListItem.LeadingContent>
+                                <Border Classes="export-format-tile">
+                                    <m3:MaterialSymbol Symbol="Markdown" />
+                                </Border>
+                            </m3:SegmentedListItem.LeadingContent>
+                        </m3:SegmentedListItem>
+                        <m3:SegmentedListItem
+                            Classes="export-format"
+                            GroupCount="3"
+                            GroupIndex="2"
+                            Click="Format_Click"
+                            Content="仅 JSON 数据"
+                            InteractionMode="SingleSelection"
+                            IsSelected="{Binding IsJsonFormat, Mode=OneWay}"
+                            SupportingContent="原始数据, 供程序处理"
+                            Tag="{x:Static models:ChatExportFormat.Json}">
+                            <m3:SegmentedListItem.LeadingContent>
+                                <Border Classes="export-format-tile">
+                                    <m3:MaterialSymbol Symbol="DataObject" />
+                                </Border>
+                            </m3:SegmentedListItem.LeadingContent>
+                        </m3:SegmentedListItem>
                     </StackPanel>
+                </StackPanel>
 
-                    <StackPanel Spacing="8">
-                        <TextBlock Foreground="#555" Text="导出格式" />
-                        <StackPanel Spacing="6">
-                            <ComboBox
-                                Width="180"
-                                HorizontalAlignment="Left"
-                                ItemsSource="{Binding ExportFormats}"
-                                DisplayMemberBinding="{Binding Value}"
-                                SelectedValueBinding="{Binding Key}"
-                                SelectedValue="{Binding SelectedFormat}" />
+                <!--  导出内容 (JSON 不带资源)  -->
+                <StackPanel IsVisible="{Binding ShowContentOptions}">
+                    <TextBlock Classes="export-section" Text="导出内容" />
+                    <WrapPanel
+                        m3:MaterialInteractiveSize.Minimum="0"
+                        IsEnabled="{Binding CanEditOptions}"
+                        ItemSpacing="8"
+                        LineSpacing="8">
+                        <m3:FilterChip
+                            Classes="export-content"
+                            Command="{Binding ToggleContentCommand}"
+                            CommandParameter="avatars"
+                            Content="头像"
+                            IsSelected="{Binding IncludeAvatars}" />
+                        <m3:FilterChip
+                            Classes="export-content"
+                            Command="{Binding ToggleContentCommand}"
+                            CommandParameter="images"
+                            Content="图片"
+                            IsSelected="{Binding IncludeImages}" />
+                        <m3:FilterChip
+                            Classes="export-content"
+                            Command="{Binding ToggleContentCommand}"
+                            CommandParameter="voice"
+                            Content="语音"
+                            IsSelected="{Binding IncludeVoice}" />
+                        <m3:FilterChip
+                            Classes="export-content"
+                            Command="{Binding ToggleContentCommand}"
+                            CommandParameter="videos"
+                            Content="视频"
+                            IsSelected="{Binding IncludeVideos}" />
+                        <m3:FilterChip
+                            Classes="export-content"
+                            Command="{Binding ToggleContentCommand}"
+                            CommandParameter="files"
+                            Content="文件"
+                            IsSelected="{Binding IncludeFiles}" />
+                        <m3:FilterChip
+                            Classes="export-content"
+                            Command="{Binding ToggleContentCommand}"
+                            CommandParameter="faces"
+                            Content="表情资源"
+                            IsSelected="{Binding IncludeFaceAssets}" />
+                    </WrapPanel>
+                </StackPanel>
+
+                <!--  导出目录  -->
+                <TextBox
+                    Classes="field"
+                    IsEnabled="{Binding CanEditOptions}"
+                    PlaceholderText="选择保存导出的文件夹"
+                    Text="{Binding OutputDirectory}"
+                    Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                    m3:MaterialTextField.Label="导出目录">
+                    <m3:MaterialTextField.TrailingIcon>
+                        <m3:IconButton
+                            AutomationProperties.Name="选择文件夹"
+                            Classes="xsmall"
+                            Click="ChooseOutputDirectory_Click"
+                            Symbol="FolderOpen"
+                            ToolTip.Tip="选择文件夹" />
+                    </m3:MaterialTextField.TrailingIcon>
+                </TextBox>
+
+                <!--  进度: 总数已知时是确定进度  -->
+                <Border Classes="export-progress" IsVisible="{Binding IsExporting}">
+                    <StackPanel Spacing="12">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <TextBlock Classes="export-progress-text" Text="{Binding ProgressText}" />
                             <TextBlock
-                                Margin="0,2,0,0"
-                                FontSize="12"
-                                Foreground="#667085"
-                                Text="{Binding FormatDescription}" />
-                        </StackPanel>
+                                Grid.Column="1"
+                                Classes="export-progress-count"
+                                Text="{Binding ProgressCountText}" />
+                        </Grid>
+                        <m3:LinearProgressIndicator IsIndeterminate="{Binding IsProgressIndeterminate}" Progress="{Binding ProgressFraction}" />
                     </StackPanel>
+                </Border>
 
-                    <StackPanel Spacing="8" IsVisible="{Binding ShowContentOptions}">
-                        <TextBlock Foreground="#555" Text="导出内容" />
-                        <UniformGrid Columns="2">
-                            <CheckBox IsChecked="{Binding IncludeAvatars}" Content="头像" />
-                            <CheckBox IsChecked="{Binding IncludeImages}" Content="图片" />
-                            <CheckBox IsChecked="{Binding IncludeVoice}" Content="语音" />
-                            <CheckBox IsChecked="{Binding IncludeVideos}" Content="视频" />
-                            <CheckBox IsChecked="{Binding IncludeFiles}" Content="文件" />
-                            <CheckBox IsChecked="{Binding IncludeFaceAssets}" Content="表情资源" />
-                        </UniformGrid>
-                    </StackPanel>
-
-                    <Border
-                        Padding="10"
-                        Background="#F5F7FA"
-                        CornerRadius="8"
-                        IsVisible="{Binding IsExporting}">
-                        <StackPanel Spacing="8">
-                            <ProgressBar
-                                Height="4"
-                                Minimum="0"
-                                Maximum="100"
-                                Value="{Binding ProgressValue}"
-                                IsIndeterminate="{Binding IsProgressIndeterminate}" />
-                            <Grid ColumnDefinitions="* Auto" ColumnSpacing="12">
-                                <TextBlock
-                                    Grid.Column="0"
-                                    FontSize="12"
-                                    Foreground="#555"
-                                    Text="{Binding ProgressText}" />
-                                <TextBlock
-                                    Grid.Column="1"
-                                    FontSize="12"
-                                    Foreground="#667085"
-                                    Text="{Binding ProgressCountText}" />
-                            </Grid>
-                        </StackPanel>
-                    </Border>
-
-                    <TextBlock
-                        Foreground="#1677FF"
-                        IsVisible="{Binding HasCompletedText}"
-                        Text="{Binding CompletedText}" />
+                <!--  结果: 成功用主色, 失败用错误色  -->
+                <StackPanel
+                    Classes="export-result"
+                    Classes.error="{Binding IsResultError}"
+                    Classes.neutral="{Binding IsResultCancelled}"
+                    Classes.success="{Binding IsResultSuccess}"
+                    IsVisible="{Binding HasCompletedText}">
+                    <m3:MaterialSymbol IsVisible="{Binding IsResultSuccess}" Symbol="TaskAlt" />
+                    <m3:MaterialSymbol IsVisible="{Binding IsResultError}" Symbol="Error" />
+                    <m3:MaterialSymbol IsVisible="{Binding IsResultCancelled}" Symbol="Block" />
+                    <TextBlock Text="{Binding CompletedText}" />
                 </StackPanel>
-            </ScrollViewer>
+            </StackPanel>
+        </ScrollViewer>
 
-            <DockPanel Grid.Row="1">
+        <DockPanel Grid.Row="2" Margin="0,24,0,0">
+            <Button
+                Click="OpenResult_Click"
+                Content="打开位置"
+                DockPanel.Dock="Left"
+                IsVisible="{Binding HasResult}"
+                Theme="{StaticResource MaterialTextButtonTheme}" />
+            <StackPanel
+                Margin="0"
+                Classes="dialog-actions"
+                DockPanel.Dock="Right">
                 <Button
-                    DockPanel.Dock="Left"
-                    MinWidth="86"
-                    Padding="12,5"
-                    IsEnabled="{Binding HasResult}"
-                    Click="OpenResult_Click"
-                    Content="打开位置" />
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-                    <Button
-                        MinWidth="86"
-                        Padding="12,5"
-                        Command="{Binding StartExportCommand}"
-                        IsEnabled="{Binding CanStartExport}"
-                        Content="导出" />
-                    <Button
-                        MinWidth="86"
-                        Padding="12,5"
-                        Click="Close_Click"
-                        Content="关闭" />
-                </StackPanel>
-            </DockPanel>
-        </Grid>
-    </Border>
-</Window>
+                    x:Name="CloseButton"
+                    Click="Close_Click"
+                    Content="关闭"
+                    Theme="{StaticResource MaterialTextButtonTheme}" />
+                <Button
+                    MinWidth="96"
+                    Command="{Binding StartExportCommand}"
+                    Content="导出"
+                    IsEnabled="{Binding CanStartExport}" />
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</UserControl>

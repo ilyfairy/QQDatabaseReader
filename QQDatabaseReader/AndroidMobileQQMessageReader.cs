@@ -442,14 +442,33 @@ public sealed class AndroidMobileQQMessageReader : IQQDatabase
             .ToArray();
     }
 
-    public string? ResolveSenderName(AndroidMobileQQConversationType conversationType, string peerUin, string senderUin)
+    public string? ResolveSenderName(AndroidMobileQQConversationType conversationType, string peerUin, string senderUin) =>
+        ResolveSenderName(conversationType, peerUin, senderUin, senderUin == SelfUin);
+
+    /// <summary>
+    /// 消息是本人发的: issend 不为 0. 不能按 senderuin 是不是本人号码判断, 群临时会话里本人消息的 senderuin 存的是群号.
+    /// 例外: 私聊里 senderuin 就是对方 (对方不是本人) 时算对方发的, 个别服务号会话里有 issend 为 1 的这种消息
+    /// </summary>
+    public bool IsSentBySelf(AndroidMobileQQMessageRecord message) =>
+        IsSentBySelf(message.ConversationType, message.PeerUin, message.SenderUin, message.IsSend);
+
+    private bool IsSentBySelf(AndroidMobileQQConversationType conversationType, string peerUin, string senderUin, int isSend) =>
+        isSend != 0 &&
+        !(conversationType == AndroidMobileQQConversationType.Private && senderUin == peerUin && peerUin != SelfUin);
+
+    /// <param name="sentBySelf">消息是本人发的 (见 <see cref="IsSentBySelf(AndroidMobileQQMessageRecord)"/>)</param>
+    public string? ResolveSenderName(
+        AndroidMobileQQConversationType conversationType,
+        string peerUin,
+        string senderUin,
+        bool sentBySelf)
     {
+        if (sentBySelf)
+            return "我";
+
         EnsureContactCaches();
         if (string.IsNullOrWhiteSpace(senderUin))
             return null;
-
-        if (senderUin == SelfUin)
-            return "我";
 
         if (conversationType == AndroidMobileQQConversationType.Group &&
             LoadGroupMembers(peerUin).TryGetValue(senderUin, out var memberName) &&
@@ -1022,7 +1041,12 @@ public sealed class AndroidMobileQQMessageReader : IQQDatabase
                 var content = DecodeContent(ReadBlob(reader, 5), msgType);
                 var peerUin = DecodeString(ReadHexBlob(reader, 1));
                 var senderUin = DecodeString(ReadHexBlob(reader, 2));
-                var senderName = ResolveSenderName(conversationType, peerUin, senderUin);
+                var isSend = (int)ReadInt64(reader, 8);
+                var senderName = ResolveSenderName(
+                    conversationType,
+                    peerUin,
+                    senderUin,
+                    IsSentBySelf(conversationType, peerUin, senderUin, isSend));
                 var previewText = AndroidMobileQQMessageContent.CreatePreviewText(content);
 
                 messages.Add(new AndroidMobileQQMessageRecord(
@@ -1034,7 +1058,7 @@ public sealed class AndroidMobileQQMessageReader : IQQDatabase
                     msgType,
                     (int)ReadInt64(reader, 6),
                     ReadInt64(reader, 7),
-                    (int)ReadInt64(reader, 8),
+                    isSend,
                     senderUin,
                     senderName,
                     content,

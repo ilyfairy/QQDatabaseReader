@@ -10,11 +10,25 @@ internal sealed record PCQQDatabaseRuntimeGroup(
 {
     public static PCQQDatabaseRuntimeGroup Empty { get; } = new(null, null);
 
-    public static PCQQDatabaseRuntimeGroup Create(PCQQMessageReader messageDatabase, string? dataPath)
+    /// <summary>本人 QQ 号, 打开时识别一次 (见 PreparedDatabaseConfigLoader); 认不出为 0</summary>
+    public uint SelfUin { get; init; }
+
+    /// <summary>配置里填的本人 QQ 号, 原样写回配置</summary>
+    public string? ConfiguredSelfUin { get; init; }
+
+    public static PCQQDatabaseRuntimeGroup Create(
+        PCQQMessageReader messageDatabase,
+        string? dataPath,
+        uint selfUin = 0,
+        string? configuredSelfUin = null)
     {
         return new PCQQDatabaseRuntimeGroup(
             messageDatabase,
-            NormalizeOptionalPath(dataPath));
+            NormalizeOptionalPath(dataPath))
+        {
+            SelfUin = selfUin,
+            ConfiguredSelfUin = configuredSelfUin,
+        };
     }
 
     public DatabaseConfig? CreateConfig()
@@ -36,6 +50,7 @@ internal sealed record PCQQDatabaseRuntimeGroup(
                     ? "hex:" + Convert.ToHexString(infoKey)
                     : pcqqMessageDb.InfoDbKey,
                 DataPath = DataPath,
+                SelfUin = ConfiguredSelfUin,
             },
         };
     }

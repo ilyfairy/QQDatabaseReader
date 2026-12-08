@@ -13,13 +13,16 @@ internal sealed class MessageTimelineQuery
     {
         _providers =
         [
-            new PCQQMessageTimelineProvider(() => databaseSource.PCQQMessageDatabase),
+            new PCQQMessageTimelineProvider(
+                () => databaseSource.PCQQMessageDatabase,
+                () => databaseSource.PCQQSelfUin),
             new AndroidMobileQQMessageTimelineProvider(() => databaseSource.AndroidMobileQQMessageDatabase),
             new IcalinguaMessageTimelineProvider(() => databaseSource.IcalinguaMessageDatabases),
             new WeComMessageTimelineProvider(databaseSource.FindWeComDatabase),
             new NtMessageTimelineProvider(
                 () => databaseSource.MessageDatabase,
-                () => databaseSource.AndroidMessageDatabase),
+                () => databaseSource.AndroidMessageDatabase,
+                () => databaseSource.NtSelf),
         ];
     }
 

@@ -1,738 +1,797 @@
-<UserControl xmlns="https://github.com/avaloniaui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="QQDatabaseExplorer.Views.MessageTab"
-             xmlns:controls="using:QQDatabaseExplorer.Controls"
-             xmlns:vm="using:QQDatabaseExplorer.ViewModels"
-             xmlns:models="using:QQDatabaseExplorer.Models"
-             x:DataType="vm:MessageTabViewModel">
+<UserControl
+    x:Class="QQDatabaseExplorer.Views.MessageTab"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:QQDatabaseExplorer.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:ca="https://github.com/Shirasagi0012/ComposeAnimation"
+    xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:models="using:QQDatabaseExplorer.Models"
+    xmlns:shapeControls="using:MaterialShapes.Controls"
+    xmlns:shapes="using:MaterialShapes"
+    xmlns:views="using:QQDatabaseExplorer.Views"
+    xmlns:services="using:QQDatabaseExplorer.Services"
+    xmlns:vm="using:QQDatabaseExplorer.ViewModels"
+    d:DesignHeight="720"
+    d:DesignWidth="1100"
+    x:DataType="vm:MessageTabViewModel"
+    mc:Ignorable="d">
+    <!--
+        后台代码依赖这些名字: GroupScrollViewer, GroupItemsControl, MessageSelectionHost, MessageScrollViewer,
+        MessageItemsControl, MessageSelectionRectangle, ReturnToLatestButton, JumpToEarliestButton, 以及消息模板里的
+        "ReplyPreviewBorder". 框选矩形所在的 Canvas 必须与 MessageSelectionHost 原点相同
+    -->
 
-    <UserControl.Styles>
-        <Style Selector="Border.GroupItem">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="CornerRadius" Value="8" />
-        </Style>
-        <Style Selector="Border.GroupItem:pointerover">
-            <Setter Property="Background" Value="#0D000000" />
-        </Style>
-        <Style Selector="Border.GroupItem.Selected">
-            <Setter Property="Background" Value="#FFE8F1FF" />
-        </Style>
-        <Style Selector="Border.GroupItem.Active">
-            <Setter Property="Background" Value="#FFDCEBFF" />
-        </Style>
-        <Style Selector="Border.MessageJumpHighlight">
-            <Setter Property="Opacity" Value="0" />
-            <Setter Property="Transitions">
-                <Transitions>
-                    <DoubleTransition Property="Opacity" Duration="0:0:0.20" />
-                </Transitions>
-            </Setter>
-        </Style>
-        <Style Selector="Border.MessageJumpHighlight.Active">
-            <Setter Property="Opacity" Value="1" />
-        </Style>
-        <Style Selector="Button.MessageToolButton">
-            <Setter Property="MinHeight" Value="32" />
-            <Setter Property="Padding" Value="12,5" />
-            <Setter Property="Background" Value="#FFF5F6F8" />
-            <Setter Property="BorderBrush" Value="#12000000" />
-            <Setter Property="CornerRadius" Value="6" />
-        </Style>
-        <Style Selector="Button.MessageFloatButton">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="0" />
-            <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="VerticalAlignment" Value="Stretch" />
-            <Setter Property="HorizontalContentAlignment" Value="Center" />
-            <Setter Property="VerticalContentAlignment" Value="Center" />
-        </Style>
-        <Style Selector="Grid.MessageFloatButtonSlot">
-            <Setter Property="Width" Value="44" />
-            <Setter Property="Height" Value="44" />
-        </Style>
-        <Style Selector="Button.MessageFloatButton:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-        </Style>
-        <Style Selector="Button.MessageFloatButton:pressed /template/ ContentPresenter">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-        </Style>
-        <Style Selector="Button.MessageFloatButton:pointerover Border.MessageFloatButtonChrome">
-            <Setter Property="Background" Value="#FFE8F2FF" />
-            <Setter Property="BorderBrush" Value="#331677FF" />
-        </Style>
-        <Style Selector="Button.MessageFloatButton:pressed Border.MessageFloatButtonChrome">
-            <Setter Property="Background" Value="#FFD6E8FF" />
-            <Setter Property="BorderBrush" Value="#551677FF" />
-        </Style>
-        <Style Selector="Border.MessagePagingIndicator">
-            <Setter Property="Padding" Value="12,7" />
-            <Setter Property="HorizontalAlignment" Value="Center" />
-            <Setter Property="Background" Value="#F7FFFFFF" />
-            <Setter Property="BorderBrush" Value="#18000000" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="BoxShadow" Value="0 6 18 0 #16000000" />
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="IsHitTestVisible" Value="False" />
-        </Style>
-        <Style Selector="ProgressBar.MessagePagingProgress">
-            <Setter Property="Width" Value="18" />
-            <Setter Property="Height" Value="18" />
-            <Setter Property="BorderThickness" Value="3" />
-            <Setter Property="IsIndeterminate" Value="True" />
-            <Setter Property="ShowProgressText" Value="False" />
-            <Setter Property="Theme" Value="{DynamicResource ProgressRing}" />
-        </Style>
-        <Style Selector="Border.MessageReactionBadge">
-            <Setter Property="Padding" Value="5,2" />
-            <Setter Property="Background" Value="#F6FFFFFF" />
-            <Setter Property="BorderBrush" Value="#16000000" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="8" />
-        </Style>
-        <Style Selector="Border.MessageBubble">
-            <Setter Property="Background" Value="#FFFFFFFF" />
-            <Setter Property="BorderBrush" Value="#1A000000" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="8" />
-        </Style>
-        <Style Selector="Border.MessageBubble.Recalled">
-            <Setter Property="Background" Value="#FFFFF1F1" />
-            <Setter Property="BorderBrush" Value="#55D93025" />
-        </Style>
-    </UserControl.Styles>
+    <Panel>
+        <Grid ColumnDefinitions="320,*">
 
-    <Grid ColumnDefinitions="240 5 *">
-        <Grid Grid.Column="0" RowDefinitions="Auto *">
-            <Border Padding="8">
+            <!--  ===== 会话列表, 在带底色的窗口上 =====  -->
+            <Grid
+                Grid.Column="0"
+                Margin="4,2,0,0"
+                RowDefinitions="Auto,Auto,*">
                 <TextBox
-                    MinHeight="34"
-                    VerticalContentAlignment="Center"
-                    Text="{Binding GroupSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                    PlaceholderText="搜索群号、QQ号或名称" />
-            </Border>
+                    x:Name="ConversationSearchBox"
+                    Margin="0,4,12,0"
+                    Classes="search-field"
+                    PlaceholderText="搜索会话, 群号或 QQ 号"
+                    Text="{Binding GroupSearchText, Mode=TwoWay}"
+                    Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                    m3:MaterialTextField.LeadingIcon="{m3:Symbol Search}">
+                    <m3:MaterialTextField.TrailingIcon>
+                        <m3:IconButton
+                            Classes="xsmall"
+                            Click="ClearConversationSearch_Click"
+                            IsVisible="{Binding GroupSearchText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                            Symbol="Close"
+                            ToolTip.Tip="清空" />
+                    </m3:MaterialTextField.TrailingIcon>
+                </TextBox>
 
-            <ScrollViewer
-                Name="GroupScrollViewer"
-                Grid.Row="1"
-                HorizontalScrollBarVisibility="Disabled"
-                VerticalScrollBarVisibility="Auto">
-                <ItemsControl
-                    Name="GroupItemsControl"
-                    ItemsSource="{Binding Groups}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Orientation="Vertical" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
+                <Grid
+                    Grid.Row="1"
+                    Margin="0,12,12,6"
+                    ColumnDefinitions="Auto,*">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <m3:FilterChip
+                            Command="{Binding ShowConversationKindCommand}"
+                            CommandParameter="{x:Static vm:ConversationKindFilter.All}"
+                            Content="全部"
+                            IsSelected="{Binding IsAllConversationsShown}" />
+                        <m3:FilterChip
+                            Command="{Binding ShowConversationKindCommand}"
+                            CommandParameter="{x:Static vm:ConversationKindFilter.Group}"
+                            Content="群聊"
+                            IsSelected="{Binding IsGroupConversationsShown}" />
+                        <m3:FilterChip
+                            Command="{Binding ShowConversationKindCommand}"
+                            CommandParameter="{x:Static vm:ConversationKindFilter.Private}"
+                            Content="私聊"
+                            IsSelected="{Binding IsPrivateConversationsShown}" />
+                    </StackPanel>
+                    <TextBlock
+                        Grid.Column="1"
+                        Margin="8,0,0,0"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center"
+                        Classes="label"
+                        Text="{Binding ConversationCountText}" />
+                </Grid>
 
-                    <ItemsControl.DataTemplates>
-                        <DataTemplate DataType="models:AvaQQGroup">
-                            <Border
-                                Classes="GroupItem"
-                                Classes.Active="{Binding IsActive}"
-                                Classes.Selected="{Binding IsSelected}"
-                                MinHeight="70"
-                                Margin="4,1"
-                                Padding="10,10"
-                                ContextRequested="GroupItem_ContextRequested"
-                                PointerPressed="GroupItem_PointerPressed">
-                                <Grid
-                                    ColumnDefinitions="40 *"
-                                    VerticalAlignment="Center">
-                                    <Border
-                                        Width="40"
-                                        Height="40"
-                                        VerticalAlignment="Center"
-                                        Background="#FFE8EAF0"
-                                        CornerRadius="20" />
-
-                                    <controls:AvatarImage
-                                        Width="40"
-                                        Height="40"
-                                        VerticalAlignment="Center"
-                                        SourcePath="{Binding AvatarLocalPath}"
-                                        SourceUrl="{Binding AvatarUrl}"
-                                        Stretch="UniformToFill" />
-
-                                    <Grid
-                                        Grid.Column="1"
-                                        Margin="10,0,0,0"
-                                        VerticalAlignment="Center"
-                                        RowDefinitions="Auto Auto"
-                                        ColumnDefinitions="* Auto"
-                                        RowSpacing="5">
-                                        <TextBlock
-                                            Grid.Row="0"
-                                            Grid.Column="0"
-                                            VerticalAlignment="Center"
-                                            FontSize="14"
-                                            MaxLines="1"
-                                            Text="{Binding ListDisplayName}"
-                                            TextTrimming="CharacterEllipsis"
-                                            TextWrapping="NoWrap" />
-
-                                        <TextBlock
-                                            Grid.Row="0"
-                                            Grid.Column="1"
-                                            Margin="8,1,0,0"
-                                            VerticalAlignment="Center"
-                                            FontSize="11"
-                                            Foreground="#777"
-                                            Text="{Binding LatestMessageTimeText}" />
-
-                                        <TextBlock
-                                            Grid.Row="1"
-                                            Grid.Column="0"
-                                            Grid.ColumnSpan="2"
-                                            FontSize="12"
-                                            Foreground="#777"
-                                            MaxLines="1"
-                                            Text="{Binding ListLatestMessageText}"
-                                            TextTrimming="CharacterEllipsis"
-                                            TextWrapping="NoWrap" />
-                                    </Grid>
-                                </Grid>
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.DataTemplates>
-                </ItemsControl>
-            </ScrollViewer>
-        </Grid>
-
-        <GridSplitter Grid.Column="1" />
-
-        <Grid
-            Name="MessageSelectionHost"
-            Grid.Column="2"
-            Background="Transparent"
-            ClipToBounds="True"
-            PointerPressed="MessageSelectionHost_PointerPressed"
-            PointerMoved="MessageSelectionHost_PointerMoved"
-            PointerReleased="MessageSelectionHost_PointerReleased"
-            PointerCaptureLost="MessageSelectionHost_PointerCaptureLost">
-            <Grid RowDefinitions="* Auto" Margin="8,8,8,0">
                 <ScrollViewer
-                    Name="MessageScrollViewer"
-                    Grid.Row="0"
-                    BringIntoViewOnFocusChange="False"
+                    x:Name="GroupScrollViewer"
+                    Grid.Row="2"
+                    Padding="0,0,12,16"
                     HorizontalScrollBarVisibility="Disabled"
                     VerticalScrollBarVisibility="Auto">
-                    <ItemsControl
-                        Name="MessageItemsControl"
-                        ItemsSource="{Binding Messages}"
-                        Background="Transparent">
+                    <ItemsControl x:Name="GroupItemsControl" ItemsSource="{Binding Groups}">
+                        <!--  会话行静止时和悬停时同样的圆角, 见 Services/AppTokenSource.cs  -->
+                        <ItemsControl.Resources>
+                            <ResourceDictionary>
+                                <ResourceDictionary.MergedDictionaries>
+                                    <m3:MaterialResource>
+                                        <services:ConversationListTokenSource />
+                                    </m3:MaterialResource>
+                                </ResourceDictionary.MergedDictionaries>
+                            </ResourceDictionary>
+                        </ItemsControl.Resources>
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
-                                <StackPanel Orientation="Vertical" />
+                                <VirtualizingStackPanel />
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
-
                         <ItemsControl.DataTemplates>
-                            <DataTemplate DataType="models:AvaQQMessage">
-                                <Grid
-                                    Margin="0,6,0,8"
-                                    MinHeight="{Binding MessageMinHeight}"
-                                    ColumnDefinitions="40 *"
-                                    Background="Transparent"
-                                    HorizontalAlignment="Stretch"
-                                    PointerEntered="MessageItem_PointerEntered"
-                                    PointerExited="MessageItem_PointerExited"
-                                    Tapped="MessageItem_Tapped">
-                                    <Border
-                                        Classes="MessageJumpHighlight"
-                                        Classes.Active="{Binding IsJumpHighlightVisible}"
-                                        Grid.ColumnSpan="2"
-                                        Margin="-4,-3,-4,-3"
-                                        Background="#33000000"
-                                        CornerRadius="8"
-                                        IsHitTestVisible="False" />
+                            <!--
+                                M3 列表行: 悬停/按下/焦点状态层, 波纹, 选中时变色并弹簧变形都由 ListItem 提供.
+                                打开的会话是 IsSelected; 一起选入批量导出的会话用 .multi 换底色, 头像换成对勾
+                            -->
+                            <DataTemplate DataType="models:AvaQQGroup">
+                                <m3:ListItem
+                                    Classes="conversation"
+                                    Classes.multi="{Binding IsSelected}"
 
-                                    <Border
-                                        Grid.ColumnSpan="2"
-                                        Margin="-4,-3,-4,-3"
-                                        Background="#1A1677FF"
-                                        CornerRadius="8"
-                                        IsHitTestVisible="False"
-                                        IsVisible="{Binding IsSelected}" />
-
-                                    <Border
-                                        Grid.ColumnSpan="2"
-                                        Padding="5,2"
-                                        HorizontalAlignment="Center"
-                                        VerticalAlignment="Center"
-                                        Background="#EEFFFFFF"
-                                        BorderBrush="#16000000"
-                                        BorderThickness="1"
-                                        CornerRadius="8"
-                                        ContextRequested="MessageBubble_ContextRequested"
-                                        IsVisible="{Binding IsSystemHint}"
-                                        Tapped="SystemHint_Tapped">
-                                        <Grid>
-                                        <StackPanel
-                                            Orientation="Horizontal"
-                                            Spacing="4"
-                                            IsVisible="{Binding HasStructuredSystemHint}">
-                                            <TextBlock
-                                                VerticalAlignment="Center"
-                                                FontSize="10"
-                                                FontWeight="SemiBold"
-                                                Foreground="#1677FF"
-                                                ContextRequested="SystemHintSourceName_ContextRequested"
-                                                IsVisible="{Binding HasSystemHintResolvedSourceName}"
-                                                Text="{Binding SystemHintSourceName}" />
-
-                                            <TextBlock
-                                                VerticalAlignment="Center"
-                                                FontSize="10"
-                                                Foreground="#666"
-                                                MaxWidth="520"
-                                                ContextRequested="SystemHintSourceName_ContextRequested"
-                                                IsVisible="{Binding HasSystemHintPlainSourceName}"
-                                                Text="{Binding SystemHintSourceName}" />
-
-                                            <controls:RemoteImage
-                                                Width="16"
-                                                Height="16"
-                                                VerticalAlignment="Center"
-                                                IsVisible="{Binding HasSystemHintActionImage}"
-                                                SourceUrl="{Binding SystemHintActionImageUrl}"
-                                                Stretch="Uniform" />
-
-                                            <TextBlock
-                                                VerticalAlignment="Center"
-                                                FontSize="10"
-                                                Foreground="#666"
-                                                IsVisible="{Binding HasSystemHintAction}"
-                                                Text="{Binding SystemHintAction}" />
-
-                                            <TextBlock
-                                                VerticalAlignment="Center"
-                                                FontSize="10"
-                                                FontWeight="SemiBold"
-                                                Foreground="#1677FF"
-                                                ContextRequested="SystemHintTargetName_ContextRequested"
-                                                IsVisible="{Binding HasSystemHintUserTargetName}"
-                                                Text="{Binding SystemHintTargetName}" />
-
-                                            <TextBlock
-                                                VerticalAlignment="Center"
-                                                FontSize="10"
-                                                Foreground="#666"
-                                                IsVisible="{Binding HasSystemHintPlainTargetName}"
-                                                Text="{Binding SystemHintTargetName}" />
-
-                                            <controls:AnimatedAssetImage
-                                                Width="14"
-                                                Height="14"
-                                                VerticalAlignment="Center"
-                                                IsVisible="{Binding HasSystemHintFace}"
-                                                SourcePath="{Binding SystemHintFaceAssetPath}"
-                                                Stretch="Uniform" />
-
-                                            <TextBlock
-                                                VerticalAlignment="Center"
-                                                FontSize="10"
-                                                Foreground="#666"
-                                                IsVisible="{Binding HasSystemHintSuffix}"
-                                                Text="{Binding SystemHintSuffix}" />
-                                        </StackPanel>
-                                        <controls:MessageSelectableTextBlock
-                                            MaxWidth="560"
-                                            VerticalAlignment="Center"
-                                            ContextFlyout="{x:Null}"
-                                            CopyingToClipboard="MessageText_CopyingToClipboard"
-                                            ContextRequested="MessageText_ContextRequested"
-                                            FontSize="10"
-                                            Foreground="#666"
-                                            IsVisible="{Binding HasUnstructuredSystemHint}"
-                                            TextAlignment="Center"
-                                            TextWrapping="Wrap"
-                                            controls:MessageInlineRenderer.Segments="{Binding Segments}" />
-                                        </Grid>
-                                    </Border>
-
-                                    <Grid
-                                        Width="36"
-                                        Height="36"
-                                        VerticalAlignment="Top"
-                                        ContextRequested="MessageAvatar_ContextRequested"
-                                        IsVisible="{Binding IsNormalMessage}">
-                                        <Border
-                                            Background="#FFE8EAF0"
-                                            CornerRadius="18" />
-
-                                        <controls:AvatarImage
-                                            SourcePath="{Binding AvatarLocalPath}"
-                                            SourceUrl="{Binding AvatarUrl}"
-                                            Stretch="UniformToFill" />
-                                    </Grid>
-
-                                    <StackPanel
-                                        Grid.Column="1"
-                                        Margin="8,0,0,0"
-                                        HorizontalAlignment="Left"
-                                        IsVisible="{Binding IsNormalMessage}"
-                                        Spacing="4">
-                                        <StackPanel Orientation="Horizontal" Spacing="6">
-                                            <TextBlock
-                                                FontSize="12"
-                                                Foreground="#666"
-                                                Text="{Binding Name}" />
-
-                                            <TextBlock
-                                                Padding="4,0"
-                                                VerticalAlignment="Center"
-                                                FontSize="11"
-                                                FontWeight="SemiBold"
-                                                Foreground="#D93025"
-                                                IsVisible="{Binding IsRecalledMessage}"
-                                                Text="[已撤回]" />
-
-                                            <TextBlock
-                                                FontSize="12"
-                                                Foreground="#888"
-                                                IsVisible="{Binding IsHoverTimeVisible}"
-                                                Text="{Binding HoverTimeText}" />
-                                        </StackPanel>
-
-                                        <Border
-                                            Classes="MessageBubble"
-                                            Classes.Recalled="{Binding IsRecalledMessage}"
-                                            HorizontalAlignment="Left"
-                                            ContextRequested="MessageBubble_ContextRequested"
-                                            Tapped="MessageBubble_Tapped"
-                                            DoubleTapped="MessageBubble_DoubleTapped">
-                                            <Grid
-                                                HorizontalAlignment="Stretch"
-                                                RowDefinitions="Auto Auto">
-                                                <Border
-                                                    Name="ReplyPreviewBorder"
-                                                    Grid.Row="0"
-                                                    Margin="10,8,10,0"
-                                                    Padding="8,6"
-                                                    HorizontalAlignment="Stretch"
-                                                    Background="#08000000"
-                                                    CornerRadius="4"
-                                                    Cursor="Hand"
-                                                    IsVisible="{Binding HasReply}"
-                                                    Tapped="ReplyPreview_Tapped">
-                                                    <StackPanel HorizontalAlignment="Stretch" Spacing="2">
-                                                        <TextBlock
-                                                            FontSize="12"
-                                                            Foreground="#80505050"
-                                                            HorizontalAlignment="Stretch"
-                                                            Text="{Binding Reply.SenderName}"
-                                                            TextAlignment="Left"
-                                                            TextTrimming="CharacterEllipsis" />
-                                                        <TextBlock
-                                                            FontSize="12"
-                                                            Foreground="#80505050"
-                                                            HorizontalAlignment="Stretch"
-                                                            IsVisible="{Binding Reply.HasSourceDescription}"
-                                                            Text="{Binding Reply.SourceDescription}"
-                                                            TextAlignment="Left"
-                                                            TextTrimming="CharacterEllipsis" />
-                                                        <TextBlock
-                                                            MaxHeight="70"
-                                                            Foreground="#222"
-                                                            HorizontalAlignment="Stretch"
-                                                            IsHitTestVisible="False"
-                                                            Text="{Binding Reply.PreviewText}"
-                                                            TextAlignment="Left"
-                                                            TextTrimming="CharacterEllipsis"
-                                                            TextWrapping="Wrap" />
-                                                    </StackPanel>
-                                                </Border>
-
-                                                <controls:MessageSelectableTextBlock
-                                                    Grid.Row="1"
-                                                    Padding="{Binding MessageContentPadding}"
-                                                    HorizontalAlignment="Stretch"
-                                                    ContextFlyout="{x:Null}"
-                                                    CopyingToClipboard="MessageText_CopyingToClipboard"
-                                                    ContextRequested="MessageText_ContextRequested"
-                                                    TextAlignment="Left"
-                                                    VoiceSegmentPressed="MessageText_VoiceSegmentPressed"
-                                                    Tapped="MessageText_Tapped"
-                                                    DoubleTapped="MessageText_DoubleTapped"
-                                                    controls:MessageInlineRenderer.Segments="{Binding Segments}"
-                                                    TextWrapping="Wrap" />
-                                            </Grid>
-                                        </Border>
-
-                                        <ItemsControl
-                                            HorizontalAlignment="Left"
-                                            IsVisible="{Binding HasReactions}"
-                                            ItemsSource="{Binding Reactions}">
-                                            <ItemsControl.ItemsPanel>
-                                                <ItemsPanelTemplate>
-                                                    <StackPanel Orientation="Horizontal" Spacing="4" />
-                                                </ItemsPanelTemplate>
-                                            </ItemsControl.ItemsPanel>
-                                            <ItemsControl.DataTemplates>
-                                                <DataTemplate DataType="models:AvaMessageReaction">
-                                                    <Border Classes="MessageReactionBadge">
-                                                        <StackPanel Orientation="Horizontal" Spacing="3">
-                                                            <controls:AnimatedAssetImage
-                                                                Width="16"
-                                                                Height="16"
-                                                                VerticalAlignment="Center"
-                                                                IsVisible="{Binding HasFaceAsset}"
-                                                                SourcePath="{Binding FaceAssetPath}"
-                                                                Stretch="Uniform" />
-                                                            <TextBlock
-                                                                VerticalAlignment="Center"
-                                                                FontFamily="Segoe UI Emoji, fonts:QQDatabaseExplorerEmoji#Noto Color Emoji, Inter, Microsoft YaHei UI"
-                                                                FontSize="10"
-                                                                Foreground="#444"
-                                                                Text="{Binding DisplayText}"
-                                                                IsVisible="{Binding !HasFaceAsset}" />
-                                                            <TextBlock
-                                                                VerticalAlignment="Center"
-                                                                FontSize="10"
-                                                                Foreground="#555"
-                                                                Text="{Binding Count}" />
-                                                        </StackPanel>
-                                                    </Border>
-                                                </DataTemplate>
-                                            </ItemsControl.DataTemplates>
-                                        </ItemsControl>
-                                    </StackPanel>
-                                </Grid>
+                                    Click="GroupItem_Click"
+                                    ContextRequested="GroupItem_ContextRequested"
+                                    InteractionMode="SingleSelection"
+                                    IsSelected="{Binding IsActive, Mode=OneWay}">
+                                    <m3:ListItem.LeadingContent>
+                                        <Panel Width="40" Height="40">
+                                            <Border Classes="avatar-placeholder" />
+                                            <controls:AvatarImage
+                                                SourcePath="{Binding AvatarLocalPath}"
+                                                SourceUrl="{Binding AvatarUrl}"
+                                                Stretch="UniformToFill" />
+                                            <Border Classes="conversation-check">
+                                                <Border.IsVisible>
+                                                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                        <Binding Path="IsSelected" />
+                                                        <Binding Path="!IsActive" />
+                                                    </MultiBinding>
+                                                </Border.IsVisible>
+                                                <m3:MaterialSymbol
+                                                    Width="24"
+                                                    Height="24"
+                                                    Symbol="Check" />
+                                            </Border>
+                                        </Panel>
+                                    </m3:ListItem.LeadingContent>
+                                    <m3:ListItem.Content>
+                                        <controls:UserTextBlock Classes="conversation-title" Text="{Binding ListDisplayName}" />
+                                    </m3:ListItem.Content>
+                                    <m3:ListItem.SupportingContent>
+                                        <controls:UserTextBlock Classes="conversation-preview" Text="{Binding ListLatestMessageText}" />
+                                    </m3:ListItem.SupportingContent>
+                                    <m3:ListItem.TrailingContent>
+                                        <TextBlock
+                                            Classes="conversation-time"
+                                            Text="{Binding LatestMessageTimeText}"
+                                            ToolTip.Tip="{Binding LatestMessageFullTimeText}" />
+                                    </m3:ListItem.TrailingContent>
+                                </m3:ListItem>
                             </DataTemplate>
                         </ItemsControl.DataTemplates>
                     </ItemsControl>
                 </ScrollViewer>
-
-                <Border
-                    Grid.Row="0"
-                    Classes="MessagePagingIndicator"
-                    VerticalAlignment="Center"
-                    IsVisible="{Binding IsLoadingInitialMessages}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <ProgressBar Classes="MessagePagingProgress" />
-                        <TextBlock
-                            VerticalAlignment="Center"
-                            FontSize="12"
-                            Foreground="#666"
-                            Text="加载消息..." />
-                    </StackPanel>
-                </Border>
-
-                <Border
-                    Grid.Row="0"
-                    Classes="MessagePagingIndicator"
-                    VerticalAlignment="Center"
-                    IsVisible="{Binding ShowMessageEmptyState}">
-                    <TextBlock
-                        FontSize="12"
-                        Foreground="#666"
-                        Text="没有符合条件的消息" />
-                </Border>
-
-                <Border
-                    Grid.Row="0"
-                    Classes="MessagePagingIndicator"
-                    Margin="0,12,0,0"
-                    VerticalAlignment="Top"
-                    IsVisible="{Binding IsLoadingPrevious}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <ProgressBar Classes="MessagePagingProgress" />
-                        <TextBlock
-                            VerticalAlignment="Center"
-                            FontSize="12"
-                            Foreground="#666"
-                            Text="加载中..." />
-                    </StackPanel>
-                </Border>
-
-                <Border
-                    Grid.Row="0"
-                    Classes="MessagePagingIndicator"
-                    Margin="0,0,0,12"
-                    VerticalAlignment="Bottom"
-                    IsVisible="{Binding IsLoadingNext}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <ProgressBar Classes="MessagePagingProgress" />
-                        <TextBlock
-                            VerticalAlignment="Center"
-                            FontSize="12"
-                            Foreground="#666"
-                            Text="加载中..." />
-                    </StackPanel>
-                </Border>
-
-                <Border
-                    Grid.Row="1"
-                    Padding="8,6"
-                    Background="#FAFFFFFF"
-                    BorderBrush="#14000000"
-                    BorderThickness="0,1,0,0">
-                    <Border.IsVisible>
-                        <Binding Path="SelectedGroup" Converter="{x:Static ObjectConverters.IsNotNull}" />
-                    </Border.IsVisible>
-                    <Grid ColumnDefinitions="* Auto" ColumnSpacing="12">
-                        <StackPanel
-                            Grid.Column="0"
-                            VerticalAlignment="Center"
-                            Orientation="Horizontal"
-                            Spacing="10">
-                            <TextBlock
-                                VerticalAlignment="Center"
-                                FontSize="12"
-                                Foreground="#666"
-                                IsVisible="{Binding HasMessageFilter}"
-                                Text="{Binding MessageFilterSummary}" />
-                        </StackPanel>
-                        <StackPanel
-                            Grid.Column="1"
-                            Orientation="Horizontal"
-                            HorizontalAlignment="Right"
-                            Spacing="8">
-                            <Button
-                                Classes="MessageToolButton"
-                                MinWidth="72"
-                                Click="OpenMessageFilterButton_Click"
-                                Content="筛选"
-                                ToolTip.Tip="筛选时间日期和发送者" />
-                            <Button
-                                Classes="MessageToolButton"
-                                MinWidth="72"
-                                Click="ClearMessageFilterButton_Click"
-                                Content="清除筛选"
-                                IsVisible="{Binding HasMessageFilter}" />
-                        </StackPanel>
-                    </Grid>
-                </Border>
             </Grid>
 
-            <Canvas
-                Name="MessageSelectionOverlay"
-                ClipToBounds="True"
-                IsHitTestVisible="False">
-                <Border
-                    Name="MessageSelectionRectangle"
-                    Background="#331677FF"
-                    BorderBrush="#991677FF"
-                    BorderThickness="1"
-                    IsVisible="False" />
-            </Canvas>
+            <!--  ===== 消息, 在内容面板上 =====  -->
+            <Border Grid.Column="1" Classes="content-pane">
+                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,*">
 
-            <Border
-                Margin="0,0,0,16"
-                Padding="14,10"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Bottom"
-                Background="#F7FFFFFF"
-                BorderBrush="#22000000"
-                BorderThickness="1"
-                BoxShadow="0 8 24 0 #22000000"
-                CornerRadius="8"
-                IsVisible="{Binding IsMessageMultiSelectMode}">
-                <StackPanel Orientation="Horizontal" Spacing="12">
-                    <TextBlock
-                        VerticalAlignment="Center"
-                        Foreground="#555"
-                        Text="{Binding SelectedMessageCount, StringFormat=已选择 {0} 条}" />
-                    <Button
-                        MinWidth="72"
-                        Padding="14,5"
-                        Click="CopySelectedMessages_Click"
-                        Content="复制" />
-                    <Button
-                        MinWidth="72"
-                        Padding="14,5"
-                        Click="CancelMessageSelection_Click"
-                        Content="取消" />
-                </StackPanel>
-            </Border>
+                    <!--  顶栏 (多选消息时的操作在消息区底部的浮动工具栏里)  -->
+                    <Panel
+                        Grid.ColumnSpan="2"
+                        MinHeight="64"
+                        IsVisible="{Binding HasSelectedConversation}">
+                        <Grid
+                            Margin="20,8,12,4"
+                            ColumnDefinitions="Auto,*,Auto">
+                            <Panel
+                                Width="40"
+                                Height="40"
+                                VerticalAlignment="Center">
+                                <Border Classes="avatar-placeholder" />
+                                <controls:AvatarImage
+                                    SourcePath="{Binding SelectedGroup.AvatarLocalPath}"
+                                    SourceUrl="{Binding SelectedGroup.AvatarUrl}"
+                                    Stretch="UniformToFill" />
+                            </Panel>
+                            <StackPanel
+                                Grid.Column="1"
+                                Margin="14,0,12,0"
+                                VerticalAlignment="Center">
+                                <controls:UserTextBlock
+                                    Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}"
+                                    Text="{Binding SelectedGroup.DisplayName}"
+                                    TextTrimming="CharacterEllipsis"
+                                    m3:MaterialText.Style="{m3:Typography TitleLarge}" />
+                                <SelectableTextBlock
+                                    Classes="sub"
+                                    Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}"
+                                    Text="{Binding SelectedGroup.HeaderSubtitle}"
+                                    m3:MaterialText.Style="{m3:Typography BodySmall}" />
+                            </StackPanel>
+                            <StackPanel
+                                Grid.Column="2"
+                                VerticalAlignment="Center"
+                                Orientation="Horizontal"
+                                Spacing="4">
+                                <m3:BadgedBox>
+                                    <m3:BadgedBox.Badge>
+                                        <m3:Badge IsVisible="{Binding HasMessageFilter}" />
+                                    </m3:BadgedBox.Badge>
+                                    <!--
+                                        受控切换: 点击只发出请求, 在 FilterToggle_CheckedChangeRequested 里写回.
+                                        打开时是 primary 色的实心方块 (圆形弹簧变方), 关闭时和旁边的普通图标按钮一样 (样式见 Messages.axaml)
+                                    -->
+                                    <m3:IconToggleButton
+                                        Classes="morph header-toggle"
+                                        CheckedChangeRequested="FilterToggle_CheckedChangeRequested"
+                                        Theme="{StaticResource MaterialFilledIconToggleButtonTheme}"
+                                        IsChecked="{Binding IsFilterPanelOpen, Mode=OneWay}"
+                                        Symbol="FilterList"
+                                        ToolTip.Tip="筛选" />
+                                </m3:BadgedBox>
+                                <m3:IconButton
+                                    Click="ExportConversation_Click"
+                                    IsEnabled="{Binding !IsExportingConversation}"
+                                    Symbol="Download"
+                                    ToolTip.Tip="导出聊天记录" />
+                                <m3:IconButton
+                                    x:Name="ConversationMoreButton"
+                                    Click="ConversationMore_Click"
+                                    Symbol="MoreVert"
+                                    ToolTip.Tip="更多" />
+                            </StackPanel>
+                        </Grid>
 
-            <StackPanel
-                Margin="0,0,18,66"
-                HorizontalAlignment="Right"
-                VerticalAlignment="Bottom"
-                Spacing="10">
-                <Grid Classes="MessageFloatButtonSlot">
-                    <Button
-                        Name="JumpToEarliestButton"
-                        Classes="MessageFloatButton"
-                        Click="JumpToEarliestButton_Click"
-                        IsVisible="False"
-                        ToolTip.Tip="回到最早的消息">
+                    </Panel>
+
+                    <!--  生效中的筛选条件  -->
+                    <Grid
+                        Grid.Row="1"
+                        Margin="20,0,20,8"
+                        ColumnDefinitions="*,Auto"
+                        IsVisible="{Binding HasMessageFilter}">
+                        <ItemsControl m3:MaterialInteractiveSize.Minimum="32" ItemsSource="{Binding ActiveFilterChips}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel ItemSpacing="8" LineSpacing="8" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:MessageFilterChip">
+                                    <m3:InputChip
+                                        Command="{Binding $parent[ItemsControl].((vm:MessageTabViewModel)DataContext).RemoveFilterChipCommand}"
+                                        CommandParameter="{Binding}"
+                                        Content="{Binding Label}"
+                                        IsSelected="True"
+                                        ToolTip.Tip="去掉这个条件">
+                                        <m3:InputChip.LeadingIcon>
+                                            <m3:MaterialSymbol
+                                                Width="18"
+                                                Height="18"
+                                                Symbol="{Binding Icon}" />
+                                        </m3:InputChip.LeadingIcon>
+                                        <m3:InputChip.TrailingIcon>
+                                            <m3:MaterialSymbol
+                                                Width="18"
+                                                Height="18"
+                                                Symbol="Close" />
+                                        </m3:InputChip.TrailingIcon>
+                                    </m3:InputChip>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button
+                            Grid.Column="1"
+                            VerticalAlignment="Top"
+                            Click="ClearMessageFilterButton_Click"
+                            Content="清除筛选"
+                            Theme="{StaticResource MaterialTextButtonTheme}" />
+                    </Grid>
+
+                    <!--  消息列表及其上层浮动元素  -->
+                    <Grid
+                        x:Name="MessageSelectionHost"
+                        Grid.Row="2"
+                        Background="Transparent"
+                        ClipToBounds="True"
+                        IsVisible="{Binding HasSelectedConversation}"
+                        PointerCaptureLost="MessageSelectionHost_PointerCaptureLost"
+                        PointerMoved="MessageSelectionHost_PointerMoved"
+                        PointerPressed="MessageSelectionHost_PointerPressed"
+                        PointerReleased="MessageSelectionHost_PointerReleased">
+                        <ScrollViewer
+                            x:Name="MessageScrollViewer"
+                            BringIntoViewOnFocusChange="False"
+                            HorizontalScrollBarVisibility="Disabled"
+                            VerticalScrollBarVisibility="Auto">
+                            <ItemsControl
+                                x:Name="MessageItemsControl"
+                                Margin="20,0,20,20"
+                                Background="Transparent"
+                                ItemsSource="{Binding Messages}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.DataTemplates>
+                                    <DataTemplate DataType="models:AvaQQMessage">
+                                        <StackPanel Margin="{Binding RowMargin}">
+                                            <!--  日期标签只在每天第一条消息前生成  -->
+                                            <ContentControl Content="{Binding}" IsVisible="{Binding ShowDateSeparator}">
+                                                <ContentControl.ContentTemplate>
+                                                    <DataTemplate DataType="models:AvaQQMessage">
+                                                        <Border Classes="date-chip">
+                                                            <TextBlock Text="{Binding DateSeparatorText}" />
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ContentControl.ContentTemplate>
+                                            </ContentControl>
+
+                                            <Grid
+                                                MinHeight="{Binding MessageMinHeight}"
+                                                Background="Transparent"
+                                                PointerEntered="MessageItem_PointerEntered"
+                                                PointerExited="MessageItem_PointerExited"
+                                                Tapped="MessageItem_Tapped">
+                                                <Border Classes="jump-highlight" Classes.active="{Binding IsJumpHighlightVisible}" />
+                                                <Border Classes="selection-highlight" IsVisible="{Binding IsSelected}" />
+
+                                                <!--  系统提示: 居中的灰色文字, 人名用强调色. 不可见的 ContentControl 不生成内容, 普通消息不会白建这一套  -->
+                                                <ContentControl Content="{Binding}" IsVisible="{Binding IsSystemHint}">
+                                                    <ContentControl.ContentTemplate>
+                                                        <DataTemplate DataType="models:AvaQQMessage">
+                                                        <Border
+                                                            Classes="system-hint"
+                                                            ContextRequested="MessageBubble_ContextRequested"
+                                                            Tapped="SystemHint_Tapped">
+                                                            <Panel>
+                                                                <StackPanel
+                                                                    IsVisible="{Binding HasStructuredSystemHint}"
+                                                                    Orientation="Horizontal"
+                                                                    Spacing="4">
+                                                                    <controls:UserTextBlock
+                                                                        Classes="person"
+                                                                        ContextRequested="SystemHintSourceName_ContextRequested"
+                                                                        IsVisible="{Binding HasSystemHintResolvedSourceName}"
+                                                                        Text="{Binding SystemHintSourceName}" />
+                                                                    <controls:UserTextBlock
+                                                                        MaxWidth="520"
+                                                                        ContextRequested="SystemHintSourceName_ContextRequested"
+                                                                        IsVisible="{Binding HasSystemHintPlainSourceName}"
+                                                                        Text="{Binding SystemHintSourceName}"
+                                                                        TextTrimming="CharacterEllipsis" />
+                                                                    <controls:RemoteImage
+                                                                        Width="16"
+                                                                        Height="16"
+                                                                        VerticalAlignment="Center"
+                                                                        IsVisible="{Binding HasSystemHintActionImage}"
+                                                                        SourceUrl="{Binding SystemHintActionImageUrl}"
+                                                                        Stretch="Uniform" />
+                                                                    <TextBlock IsVisible="{Binding HasSystemHintAction}" Text="{Binding SystemHintAction}" />
+                                                                    <controls:UserTextBlock
+                                                                        Classes="person"
+                                                                        ContextRequested="SystemHintTargetName_ContextRequested"
+                                                                        IsVisible="{Binding HasSystemHintUserTargetName}"
+                                                                        Text="{Binding SystemHintTargetName}" />
+                                                                    <controls:UserTextBlock IsVisible="{Binding HasSystemHintPlainTargetName}" Text="{Binding SystemHintTargetName}" />
+                                                                    <controls:AnimatedAssetImage
+                                                                        Width="16"
+                                                                        Height="16"
+                                                                        VerticalAlignment="Center"
+                                                                        IsVisible="{Binding HasSystemHintFace}"
+                                                                        SourcePath="{Binding SystemHintFaceAssetPath}"
+                                                                        Stretch="Uniform" />
+                                                                    <TextBlock IsVisible="{Binding HasSystemHintSuffix}" Text="{Binding SystemHintSuffix}" />
+                                                                </StackPanel>
+                                                                <controls:MessageSelectableTextBlock
+                                                                    MaxWidth="560"
+                                                                    VerticalAlignment="Center"
+                                                                    controls:MessageInlineRenderer.Segments="{Binding Segments}"
+                                                                    ContextFlyout="{x:Null}"
+                                                                    ContextRequested="MessageText_ContextRequested"
+                                                                    CopyingToClipboard="MessageText_CopyingToClipboard"
+                                                                    IsVisible="{Binding HasUnstructuredSystemHint}"
+                                                                    TextAlignment="Center"
+                                                                    TextWrapping="Wrap" />
+                                                            </Panel>
+                                                        </Border>
+                                                        </DataTemplate>
+                                                    </ContentControl.ContentTemplate>
+                                                </ContentControl>
+
+                                                <!--  普通消息: 别人的靠左带头像, 自己的靠右  -->
+                                                <DockPanel IsVisible="{Binding IsNormalMessage}" LastChildFill="False">
+                                                    <Panel
+                                                        Width="44"
+                                                        DockPanel.Dock="Left"
+                                                        IsVisible="{Binding IsOtherMessage}">
+                                                        <Panel
+                                                            Width="36"
+                                                            Height="36"
+                                                            HorizontalAlignment="Left"
+                                                            VerticalAlignment="Top"
+                                                            ContextRequested="MessageAvatar_ContextRequested"
+                                                            IsVisible="{Binding ShowAvatar}">
+                                                            <Border Classes="avatar-placeholder" />
+                                                            <controls:AvatarImage
+                                                                SourcePath="{Binding AvatarLocalPath}"
+                                                                SourceUrl="{Binding AvatarUrl}"
+                                                                Stretch="UniformToFill" />
+                                                        </Panel>
+                                                    </Panel>
+
+                                                    <StackPanel
+                                                        MaxWidth="680"
+                                                        DockPanel.Dock="{Binding BubbleDock}"
+                                                        Spacing="4">
+                                                        <!--  名字和撤回标签只在每组第一条显示  -->
+                                                        <ContentControl Content="{Binding}" IsVisible="{Binding ShowSenderHeader}">
+                                                            <ContentControl.ContentTemplate>
+                                                                <DataTemplate DataType="models:AvaQQMessage">
+                                                                <StackPanel
+                                                                    HorizontalAlignment="{Binding BubbleAlignment}"
+                                                                    Orientation="Horizontal"
+                                                                    Spacing="8">
+                                                                    <controls:UserTextBlock
+                                                                        MaxWidth="420"
+                                                                        Classes="sender-name"
+                                                                        IsVisible="{Binding IsOtherMessage}"
+                                                                        Text="{Binding Name}" />
+                                                                    <Border Classes="recalled-chip" IsVisible="{Binding IsRecalledMessage}">
+                                                                        <TextBlock Text="已撤回" />
+                                                                    </Border>
+                                                                </StackPanel>
+                                                                </DataTemplate>
+                                                            </ContentControl.ContentTemplate>
+                                                        </ContentControl>
+
+                                                        <Border
+                                                            HorizontalAlignment="{Binding BubbleAlignment}"
+                                                            Classes="bubble"
+                                                            Classes.card-only="{Binding IsBubbleless}"
+                                                            Classes.own="{Binding IsOwnMessage}"
+                                                            Classes.recalled="{Binding IsRecalledMessage}"
+                                                            ContextRequested="MessageBubble_ContextRequested"
+                                                            CornerRadius="{Binding BubbleCornerRadius}"
+                                                            DoubleTapped="MessageBubble_DoubleTapped"
+                                                            Tapped="MessageBubble_Tapped">
+                                                            <Grid RowDefinitions="Auto,Auto">
+                                                                <!--  引用块只在有回复时生成  -->
+                                                                <ContentControl Content="{Binding}" IsVisible="{Binding HasReply}">
+                                                                    <ContentControl.ContentTemplate>
+                                                                        <DataTemplate DataType="models:AvaQQMessage">
+                                                                        <Panel
+                                                                            Name="ReplyPreviewBorder"
+                                                                            Classes="quote"
+                                                                            Tapped="ReplyPreview_Tapped">
+                                                                            <Border Classes="quote-background" />
+                                                                            <Border Classes="quote-bar" />
+                                                                            <StackPanel Margin="14,7,12,8" Spacing="1">
+                                                                                <controls:UserTextBlock Classes="quote-name" Text="{Binding Reply.SenderName}" />
+                                                                                <TextBlock
+                                                                                    Classes="quote-source"
+                                                                                    IsVisible="{Binding Reply.HasSourceDescription}"
+                                                                                    Text="{Binding Reply.SourceDescription}" />
+                                                                                <controls:UserTextBlock
+                                                                                    Classes="quote-text"
+                                                                                    IsHitTestVisible="False"
+                                                                                    Text="{Binding Reply.PreviewText}" />
+                                                                            </StackPanel>
+                                                                        </Panel>
+                                                                        </DataTemplate>
+                                                                    </ContentControl.ContentTemplate>
+                                                                </ContentControl>
+
+                                                                <controls:MessageSelectableTextBlock
+                                                                    Grid.Row="1"
+                                                                    Padding="{Binding MessageContentPadding}"
+                                                                    HorizontalAlignment="Stretch"
+                                                                    controls:MessageInlineRenderer.Segments="{Binding Segments}"
+                                                                    Classes="message-text"
+                                                                    ContextFlyout="{x:Null}"
+                                                                    ContextRequested="MessageText_ContextRequested"
+                                                                    CopyingToClipboard="MessageText_CopyingToClipboard"
+                                                                    DoubleTapped="MessageText_DoubleTapped"
+                                                                    Tapped="MessageText_Tapped"
+                                                                    TextAlignment="Left"
+                                                                    TextWrapping="Wrap"
+                                                                    VoiceSegmentPressed="MessageText_VoiceSegmentPressed" />
+                                                            </Grid>
+                                                        </Border>
+
+                                                        <ItemsControl
+                                                            Margin="12,-10,12,0"
+                                                            HorizontalAlignment="{Binding BubbleAlignment}"
+                                                            IsVisible="{Binding HasReactions}"
+                                                            ItemsSource="{Binding Reactions}">
+                                                            <ItemsControl.ItemsPanel>
+                                                                <ItemsPanelTemplate>
+                                                                    <StackPanel Orientation="Horizontal" Spacing="4" />
+                                                                </ItemsPanelTemplate>
+                                                            </ItemsControl.ItemsPanel>
+                                                            <ItemsControl.DataTemplates>
+                                                                <DataTemplate DataType="models:AvaMessageReaction">
+                                                                    <Border Classes="reaction">
+                                                                        <StackPanel Orientation="Horizontal" Spacing="4">
+                                                                            <controls:AnimatedAssetImage
+                                                                                Width="16"
+                                                                                Height="16"
+                                                                                VerticalAlignment="Center"
+                                                                                IsVisible="{Binding HasFaceAsset}"
+                                                                                SourcePath="{Binding FaceAssetPath}"
+                                                                                Stretch="Uniform" />
+                                                                            <TextBlock
+                                                                                FontFamily="Segoe UI Emoji, fonts:QQDatabaseExplorerEmoji#Noto Color Emoji, fonts:Roboto#Roboto, Microsoft YaHei UI"
+                                                                                IsVisible="{Binding !HasFaceAsset}"
+                                                                                Text="{Binding DisplayText}" />
+                                                                            <TextBlock Text="{Binding Count}" />
+                                                                        </StackPanel>
+                                                                    </Border>
+                                                                </DataTemplate>
+                                                            </ItemsControl.DataTemplates>
+                                                        </ItemsControl>
+                                                    </StackPanel>
+
+                                                    <!--  气泡旁的时间: 悬停时显示, 打开对应设置时一直显示  -->
+                                                    <TextBlock
+                                                        Classes="message-time"
+                                                        Classes.visible="{Binding IsHoverTimeVisible}"
+                                                        DockPanel.Dock="{Binding BubbleDock}"
+                                                        Text="{Binding ShortTimeText}"
+                                                        ToolTip.Tip="{Binding HoverTimeText}" />
+                                                </DockPanel>
+                                            </Grid>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.DataTemplates>
+                            </ItemsControl>
+                        </ScrollViewer>
+
+                        <!--
+                            浮动日期: 顶部正中显示最上面那条消息的日期 (同 Telegram 手机版). 下一天的日期分隔滚上来时把它顶走,
+                            当天的日期分隔本身在顶部可见时先隐藏, 免得两个一样的标签. 位置和文字在后台代码里按滚动更新
+                        -->
                         <Border
-                            Classes="MessageFloatButtonChrome"
-                            Width="40"
-                            Height="40"
+                            x:Name="StickyDateChip"
+                            VerticalAlignment="Top"
+                            Classes="date-chip sticky"
+                            IsHitTestVisible="False"
+                            IsVisible="False">
+                            <Border.RenderTransform>
+                                <TranslateTransform />
+                            </Border.RenderTransform>
+                            <TextBlock x:Name="StickyDateText" />
+                        </Border>
+
+                        <!--  会话首次加载  -->
+                        <controls:SmoothLoadingIndicator
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
-                            Background="#FFFFFFFF"
-                            BorderBrush="#1A1677FF"
-                            BorderThickness="1"
-                            CornerRadius="20">
-                            <Image
-                                Width="24"
-                                Height="24"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center">
-                                <Image.Source>
-                                    <SvgImage Source="/Assets/arrow-up.svg" />
-                                </Image.Source>
-                            </Image>
-                        </Border>
-                    </Button>
-                </Grid>
+                            IsVisible="{Binding IsLoadingInitialMessages}" />
 
-                <Grid Classes="MessageFloatButtonSlot">
-                    <Button
-                        Name="ReturnToLatestButton"
-                        Classes="MessageFloatButton"
-                        Click="ReturnToLatestButton_Click"
-                        IsVisible="False"
-                        ToolTip.Tip="回到最新消息">
+                        <!--  筛选没有匹配的消息  -->
+                        <StackPanel Classes="empty-state" IsVisible="{Binding ShowMessageEmptyState}">
+                            <Border
+                                Width="72"
+                                Height="72"
+                                HorizontalAlignment="Center"
+                                Classes="icon-tile"
+                                CornerRadius="{StaticResource M3.Shape.Full}">
+                                <m3:MaterialSymbol
+                                    Width="32"
+                                    Height="32"
+                                    Symbol="FilterAltOff" />
+                            </Border>
+                            <TextBlock Classes="title" Text="没有符合条件的消息" />
+                            <Button
+                                HorizontalAlignment="Center"
+                                Click="ClearMessageFilterButton_Click"
+                                Content="清除筛选"
+                                Theme="{StaticResource MaterialTonalButtonTheme}" />
+                        </StackPanel>
+
+                        <!--  翻页加载更早 / 更新的消息  -->
                         <Border
-                            Classes="MessageFloatButtonChrome"
-                            Width="40"
-                            Height="40"
+                            Margin="0,12,0,0"
                             HorizontalAlignment="Center"
-                            VerticalAlignment="Center"
-                            Background="#FFFFFFFF"
-                            BorderBrush="#1A1677FF"
-                            BorderThickness="1"
-                            CornerRadius="20">
-                            <Image
-                                Width="24"
-                                Height="24"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center">
-                                <Image.Source>
-                                    <SvgImage Source="/Assets/arrow-down.svg" />
-                                </Image.Source>
-                            </Image>
+                            VerticalAlignment="Top"
+                            Classes="floating-pill"
+                            IsHitTestVisible="False"
+                            IsVisible="{Binding IsLoadingPrevious}">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <m3:CircularProgressIndicator
+                                    Width="18"
+                                    Height="18"
+                                    IsIndeterminate="True" />
+                                <TextBlock Classes="label" Text="正在加载更早的消息" />
+                            </StackPanel>
                         </Border>
-                    </Button>
-                </Grid>
-            </StackPanel>
+                        <Border
+                            Margin="0,0,0,12"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Bottom"
+                            Classes="floating-pill"
+                            IsHitTestVisible="False"
+                            IsVisible="{Binding IsLoadingNext}">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <m3:CircularProgressIndicator
+                                    Width="18"
+                                    Height="18"
+                                    IsIndeterminate="True" />
+                                <TextBlock Classes="label" Text="正在加载更新的消息" />
+                            </StackPanel>
+                        </Border>
 
-            <Border
-                Name="MessageToastBorder"
-                Padding="16,8"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Center"
-                Background="#DD202124"
-                CornerRadius="18"
-                IsHitTestVisible="False"
-                IsVisible="False">
-                <TextBlock
-                    Name="MessageToastText"
-                    Foreground="White"
-                    FontSize="13" />
+                        <!--  框选, 使用 MessageSelectionHost 的坐标  -->
+                        <Canvas ClipToBounds="True" IsHitTestVisible="False">
+                            <Border
+                                x:Name="MessageSelectionRectangle"
+                                Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.PrimaryContainer}}"
+                                BorderBrush="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Primary}}"
+                                BorderThickness="1"
+                                CornerRadius="{StaticResource M3.Shape.ExtraSmall}"
+                                IsVisible="False"
+                                Opacity="0.6" />
+                        </Canvas>
+
+                        <!--
+                            多选消息时的操作: M3E 浮动工具栏, 从底部中间缩放淡入. 库默认展开时 0 级阴影,
+                            浮在消息上和内容分不开, 这里用 3 级阴影
+                        -->
+                        <m3:FloatingActionButtonVisibility
+                            Margin="0,0,0,24"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Bottom"
+                            AnimatedVisible="{Binding IsMessageMultiSelectMode}"
+                            VisibilityAlignment="50%,100%">
+                            <m3:HorizontalFloatingToolbar Expanded="True" ExpandedShadowElevation="{m3:Token {x:Static m3:MaterialTokens+Sys+Elevation.Level3}}">
+                                <m3:HorizontalFloatingToolbar.LeadingContent>
+                                    <m3:IconButton
+                                        Click="CancelMessageSelection_Click"
+                                        Symbol="Close"
+                                        ToolTip.Tip="取消选择" />
+                                </m3:HorizontalFloatingToolbar.LeadingContent>
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBlock
+                                        Margin="4,0"
+                                        VerticalAlignment="Center"
+                                        Text="{Binding SelectedMessageCount, StringFormat=已选择 {0} 条}"
+                                        m3:MaterialText.Style="{m3:Typography TitleSmall}" />
+                                    <m3:IconButton
+                                        Click="CopySelectedMessages_Click"
+                                        Symbol="ContentCopy"
+                                        ToolTip.Tip="复制" />
+                                </StackPanel>
+                            </m3:HorizontalFloatingToolbar>
+                        </m3:FloatingActionButtonVisibility>
+
+                        <!--  跳到最早 (按住 Ctrl) 和回到最新的消息. 用 AnimatedVisible 显隐, 有缩放和淡入淡出  -->
+                        <StackPanel
+                            Margin="0,0,24,24"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Bottom"
+                            Spacing="12">
+                            <m3:FloatingActionButton
+                                x:Name="JumpToEarliestButton"
+                                Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SecondaryContainer}}"
+                                Click="JumpToEarliestButton_Click"
+                                Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSecondaryContainer}}"
+                                AnimatedVisible="False"
+                                Size="Small"
+                                ToolTip.Tip="回到最早的消息">
+                                <m3:FloatingActionButton.Icon>
+                                    <m3:MaterialSymbol Symbol="VerticalAlignTop" />
+                                </m3:FloatingActionButton.Icon>
+                            </m3:FloatingActionButton>
+                            <m3:FloatingActionButton
+                                x:Name="ReturnToLatestButton"
+                                Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SecondaryContainer}}"
+                                Click="ReturnToLatestButton_Click"
+                                Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSecondaryContainer}}"
+                                AnimatedVisible="False"
+                                Size="Small"
+                                ToolTip.Tip="回到最新消息">
+                                <m3:FloatingActionButton.Icon>
+                                    <m3:MaterialSymbol Symbol="ArrowDownward" />
+                                </m3:FloatingActionButton.Icon>
+                            </m3:FloatingActionButton>
+                        </StackPanel>
+                    </Grid>
+
+                    <!--  筛选侧面板: 滑入滑出用渲染线程的合成动画  -->
+                    <controls:SidePanelHost
+                        Grid.Row="1"
+                        Grid.RowSpan="2"
+                        Grid.Column="1"
+                        IsOpen="{Binding IsFilterPanelOpen}"
+                        PanelContent="{Binding FilterPanelViewModel}">
+                        <controls:SidePanelHost.DataTemplates>
+                            <DataTemplate DataType="vm:MessageFilterPanelViewModel">
+                                <views:MessageFilterPanel />
+                            </DataTemplate>
+                        </controls:SidePanelHost.DataTemplates>
+                    </controls:SidePanelHost>
+
+                    <!--  还没有数据库  -->
+                    <ca:AnimatedVisibility
+                        Grid.RowSpan="3"
+                        Grid.ColumnSpan="2"
+                        Classes="state"
+                        Visible="{Binding ShowNoDatabaseState}">
+                        <StackPanel Classes="empty-state">
+                            <Panel
+                                Width="112"
+                                Height="112"
+                                HorizontalAlignment="Center">
+                                <shapeControls:MaterialShapeView Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.PrimaryContainer}}" Shape="{x:Static shapes:MaterialShapeCatalog.Cookie9Sided}" />
+                                <m3:MaterialSymbol
+                                    Width="48"
+                                    Height="48"
+                                    Fill="1"
+                                    Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnPrimaryContainer}}"
+                                    Symbol="Forum" />
+                            </Panel>
+                            <TextBlock Classes="title" Text="还没有打开数据库" />
+                            <TextBlock Classes="page-lead" Text="用右上角的 “打开数据库” 打开 QQNT, 安卓 QQ, PCQQ, Icalingua 或企业微信的聊天数据库, 会话会显示在这里. 也可以直接把数据库文件拖到窗口里" />
+                        </StackPanel>
+                    </ca:AnimatedVisibility>
+
+                    <!--  已打开数据库但没选会话  -->
+                    <ca:AnimatedVisibility
+                        Grid.RowSpan="3"
+                        Grid.ColumnSpan="2"
+                        Classes="state"
+                        Visible="{Binding ShowNoSelectionState}">
+                        <StackPanel Classes="empty-state">
+                            <Panel
+                                Width="96"
+                                Height="96"
+                                HorizontalAlignment="Center">
+                                <shapeControls:MaterialShapeView Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SecondaryContainer}}" Shape="{x:Static shapes:MaterialShapeCatalog.Cookie6Sided}" />
+                                <m3:MaterialSymbol
+                                    Width="40"
+                                    Height="40"
+                                    Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSecondaryContainer}}"
+                                    Symbol="Chat" />
+                            </Panel>
+                            <TextBlock Classes="title" Text="选择一个会话" />
+                            <TextBlock Classes="page-lead" Text="Ctrl 或 Shift 加点击可以选中多个会话, 一起导出" />
+                        </StackPanel>
+                    </ca:AnimatedVisibility>
+                </Grid>
             </Border>
+
+            <!--
+                调整会话列表宽度: 不显示手柄, 在内容面板的左边线上直接拖 (同 QQ). 透明的分隔条盖在边线上,
+                靠左对齐时调整的是左边这一列; 放在内容面板后面, 才能压在面板上面接收指针
+            -->
+            <GridSplitter
+                Grid.Column="1"
+                Width="6"
+                Margin="-2,0,0,0"
+                HorizontalAlignment="Left"
+                Background="Transparent"
+                ResizeDirection="Columns" />
         </Grid>
-    </Grid>
+
+        <!--  会话的更多菜单: 复制和跳转两组 (M3E 分组菜单)  -->
+        <m3:DropdownMenuPopup x:Name="ConversationMenu" DismissRequested="ConversationMenu_DismissRequested">
+            <m3:DropdownMenuPopup.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Spacing="2" />
+                </ItemsPanelTemplate>
+            </m3:DropdownMenuPopup.ItemsPanel>
+            <m3:DropdownMenuGroup>
+                <m3:DropdownMenuItem
+                    x:Name="CopyConversationIdMenuItem"
+                    Click="CopyConversationId_Click"
+                    Content="复制号码"
+                    LeadingIcon="{m3:Symbol Tag}"
+                    Theme="{StaticResource MaterialExpressiveDropdownMenuItemTheme}" />
+                <m3:DropdownMenuItem
+                    x:Name="CopyConversationNameMenuItem"
+                    Click="CopyConversationName_Click"
+                    Content="复制名称"
+                    LeadingIcon="{m3:Symbol ContentCopy}"
+                    Theme="{StaticResource MaterialExpressiveDropdownMenuItemTheme}" />
+            </m3:DropdownMenuGroup>
+            <m3:DropdownMenuGroup>
+                <m3:DropdownMenuItem
+                    Click="JumpToEarliestMenu_Click"
+                    Content="回到最早的消息"
+                    LeadingIcon="{m3:Symbol VerticalAlignTop}"
+                    Theme="{StaticResource MaterialExpressiveDropdownMenuItemTheme}" />
+                <m3:DropdownMenuItem
+                    Click="ReturnToLatestMenu_Click"
+                    Content="回到最新消息"
+                    LeadingIcon="{m3:Symbol VerticalAlignBottom}"
+                    Theme="{StaticResource MaterialExpressiveDropdownMenuItemTheme}" />
+            </m3:DropdownMenuGroup>
+        </m3:DropdownMenuPopup>
+    </Panel>
 </UserControl>

@@ -181,7 +181,7 @@ internal sealed class ConversationMessageSearchSession
 
 internal sealed class ConversationSearchFilterParser
 {
-    private const string InvalidFilterMessage = "只能填写群号或QQ号";
+    private const string InvalidFilterMessage = "只能填写群号或 QQ 号";
     private readonly QqNtSearchMetadataLoader _metadataLoader;
 
     public ConversationSearchFilterParser(QqNtSearchMetadataLoader metadataLoader)
@@ -254,22 +254,18 @@ internal static class ConversationMessageSearchStatusFormatter
     {
         if (discoveryResultCount == 0)
             return hasMoreResults
-                ? "当前扫描范围没有匹配记录，可继续加载后续范围"
-                : "没有找到匹配的聊天记录";
+                ? "这一段记录里没有找到, 可以继续查找更早的记录"
+                : "没有找到相关的聊天记录";
 
-        var suffix = isResultLimitReached
-            ? $"，已达到 {ConversationMessageSearchResultStore.MaxRetainedResults} 条显示上限"
-            : hasMoreResults
-                ? "，继续向下滚动加载更多"
-                : string.Empty;
-        var totalText = totalMatchCount is { } totalCount
-            ? $"共 {totalCount} 条匹配，"
-            : string.Empty;
+        // 还能加载更多页时显示 "N+", 和会话列表里的计数一致
         var targetName = GetSearchTargetName(databaseKind);
-        var groupText = isCountingConversations
-            ? $"已找到 {conversationCount} 个{targetName}"
-            : $"来自 {conversationCount} 个{targetName}";
-        return $"{totalText}已显示 {discoveryResultCount} 条最新匹配记录，{groupText}{suffix}";
+        var countText = totalMatchCount is { } totalCount
+            ? $"共 {totalCount} 条结果"
+            : hasMoreResults || isResultLimitReached
+                ? $"已找到 {discoveryResultCount}+ 条结果"
+                : $"共 {discoveryResultCount} 条结果";
+        var suffix = isResultLimitReached ? ", 已达到显示上限" : string.Empty;
+        return $"{countText}, 来自 {conversationCount} 个{targetName}{suffix}";
     }
 
     private static string GetSearchTargetName(SearchDatabaseKind databaseKind)

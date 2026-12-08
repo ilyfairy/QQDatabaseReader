@@ -1,24 +1,84 @@
-<Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:vm="using:QQDatabaseExplorer.ViewModels"
-        mc:Ignorable="d"
-        Width="300"
-        Height="200"
-        x:Class="QQDatabaseExplorer.ExportDatabaseDialog"
-        Title="ExportDatabaseDialog"
-        CanMaximize="False"
-        x:DataType="vm:ExportDatabaseDialogViewModel"
-        WindowStartupLocation="CenterOwner">
-  <Border Padding="4">
-      <StackPanel Orientation="Vertical" Spacing="16">
-          <DockPanel>
-              <TextBlock Text="导出路径: " VerticalAlignment="Center" />
-              <TextBox Text="{Binding ExportFilePath}" />
-          </DockPanel>
-          <ProgressBar Value="{Binding Progress}" ShowProgressText="True" Minimum="0" Maximum="100" />
-          <Button Command="{Binding ExportCommand}" Content="开始导出" HorizontalAlignment="Center" />
-      </StackPanel>
-  </Border>
-</Window>
+<UserControl
+    x:Class="QQDatabaseExplorer.ExportDatabaseDialog"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vm="using:QQDatabaseExplorer.ViewModels"
+    d:DesignWidth="472"
+    x:DataType="vm:ExportDatabaseDialogViewModel"
+    mc:Ignorable="d">
+    <!--  由 DialogService 放在 dialog-surface 里 (宽 520)  -->
+
+    <StackPanel>
+        <TextBlock Classes="dialog-title" Text="导出无加密数据库" />
+        <TextBlock Classes="page-lead" Text="导出一份不加密的数据库副本, 同时会尽量修复损坏的页" />
+
+        <!--  要导出的数据库  -->
+        <Border
+            Margin="0,20,0,0"
+            Padding="16,12"
+            Classes="export-source">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                <m3:MaterialSymbol Classes="file-icon" Symbol="Database" />
+                <StackPanel Grid.Column="1" Spacing="2">
+                    <TextBlock Classes="file-name" Text="{Binding SourceName}" />
+                    <TextBlock
+                        Classes="file-path"
+                        Text="{Binding SourcePath}"
+                        ToolTip.Tip="{Binding SourcePath}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!--  导出中整个输入框 (连同选择按钮) 显示为禁用  -->
+        <TextBox
+            Margin="0,24,0,0"
+            Classes="field db-field"
+            IsEnabled="{Binding !IsExporting}"
+            Text="{Binding ExportFilePath}"
+            Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+            m3:MaterialTextField.Label="保存到">
+            <m3:MaterialTextField.TrailingIcon>
+                <m3:IconButton
+                    Classes="xsmall"
+                    Click="PickExportPathButton_Click"
+                    Symbol="FolderOpen"
+                    ToolTip.Tip="选择保存位置" />
+            </m3:MaterialTextField.TrailingIcon>
+        </TextBox>
+
+        <!--  导出进度  -->
+        <Grid
+            Margin="0,20,0,0"
+            ColumnDefinitions="*,Auto"
+            ColumnSpacing="16"
+            IsVisible="{Binding IsExporting}">
+            <m3:LinearProgressIndicator
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Center"
+                Progress="{Binding ProgressFraction}" />
+            <TextBlock
+                Grid.Column="1"
+                MinWidth="40"
+                VerticalAlignment="Center"
+                Classes="label"
+                Text="{Binding ProgressText}"
+                TextAlignment="Right" />
+        </Grid>
+
+        <StackPanel Classes="dialog-actions">
+            <Button
+                Command="{Binding CancelCommand}"
+                Content="取消"
+                IsEnabled="{Binding !IsExporting}"
+                Theme="{StaticResource MaterialTextButtonTheme}" />
+            <Button
+                x:Name="ExportButton"
+                Command="{Binding ExportCommand}"
+                Content="导出"
+                m3:MaterialButton.Icon="{m3:Symbol Download}" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

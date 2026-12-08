@@ -2,70 +2,252 @@
     x:Class="QQDatabaseExplorer.Views.SettingsTab"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:QQDatabaseExplorer.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:shapeControls="using:MaterialShapes.Controls"
+    xmlns:shapes="using:MaterialShapes"
     xmlns:vm="clr-namespace:QQDatabaseExplorer.ViewModels"
+    d:DesignHeight="720"
+    d:DesignWidth="1000"
     x:DataType="vm:SettingsTabViewModel"
-    d:DesignHeight="500"
-    d:DesignWidth="800"
     mc:Ignorable="d">
-    <Grid Background="#FFF7F8FA">
-        <StackPanel
-            Width="520"
-            Margin="28"
-            HorizontalAlignment="Left"
-            Spacing="16">
-            <TextBlock
-                FontSize="20"
-                FontWeight="SemiBold"
-                Text="设置" />
 
-            <Border
-                Padding="16"
-                Background="White"
-                BorderBrush="#12000000"
-                BorderThickness="1"
-                CornerRadius="8">
-                <StackPanel Spacing="16">
-                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+    <Border x:Name="Pane" Classes="content-pane settings-pane">
+        <Panel>
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                <!--  填满视口, 页面才能自己居中 (presenter 会把较窄的子元素画在左边)  -->
+                <controls:FillWidthPanel>
+                    <StackPanel Classes="settings-page">
                         <TextBlock
-                            FontSize="14"
-                            FontWeight="SemiBold"
-                            Text="始终显示消息时间" />
-                        <ToggleSwitch
-                            Grid.Column="1"
-                            VerticalAlignment="Center"
-                            IsChecked="{Binding AlwaysShowMessageTime, Mode=TwoWay}" />
-                        <TextBlock
-                            Grid.Row="1"
-                            Grid.ColumnSpan="2"
-                            Margin="0,6,72,0"
-                            Foreground="#666"
-                            Text="在聊天消息的昵称右侧一直显示日期时间。关闭后仍按当前逻辑悬停一秒显示。"
-                            TextWrapping="Wrap" />
-                    </Grid>
+                            Margin="0,0,0,12"
+                            Classes="page-title"
+                            Text="设置" />
 
-                    <Border Height="1" Background="#0F000000" />
+                        <!--  ===== 外观 =====  -->
+                        <TextBlock Classes="section" Text="外观" />
+                        <StackPanel Classes="settings-group">
+                            <m3:SegmentedListItem GroupCount="5" GroupIndex="0">
+                                <m3:SegmentedListItem.Content>
+                                    <controls:FillWidthPanel>
+                                        <StackPanel Margin="0,6" Spacing="12">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Classes="setting-title" Text="主题色" />
+                                                <TextBlock
+                                                    Grid.Column="1"
+                                                    Classes="setting-value"
+                                                    Text="{Binding SeedText}" />
+                                            </Grid>
+                                            <ItemsControl ItemsSource="{Binding Seeds}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <WrapPanel ItemSpacing="8" LineSpacing="8" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:ThemeSeedOption">
+                                                        <!--  受控切换: 只发 CheckedChangeRequested, 由 code-behind 写回 ViewModel; 选中时从圆形变成圆角方形  -->
+                                                        <m3:IconToggleButton
+                                                            AutomationProperties.Name="{Binding Name}"
+                                                            Background="{Binding Brush}"
+                                                            CheckedChangeRequested="Swatch_CheckedChangeRequested"
+                                                            Classes="morph"
+                                                            Foreground="{Binding CheckBrush}"
+                                                            IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                                            Theme="{StaticResource MaterialFilledIconToggleButtonTheme}"
+                                                            ToolTip.Tip="{Binding Name}">
+                                                            <m3:MaterialSymbol
+                                                                Width="20"
+                                                                Height="20"
+                                                                IsVisible="{Binding IsSelected}"
+                                                                Symbol="Check" />
+                                                        </m3:IconToggleButton>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                </controls:FillWidthPanel>
+                                </m3:SegmentedListItem.Content>
+                            </m3:SegmentedListItem>
 
-                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
-                        <TextBlock
-                            FontSize="14"
-                            FontWeight="SemiBold"
-                            Text="高亮 @人" />
-                        <ToggleSwitch
-                            Grid.Column="1"
-                            VerticalAlignment="Center"
-                            IsChecked="{Binding HighlightMentions, Mode=TwoWay}" />
-                        <TextBlock
-                            Grid.Row="1"
-                            Grid.ColumnSpan="2"
-                            Margin="0,6,72,0"
-                            Foreground="#666"
-                            Text="打开后将消息里的 @人 显示为蓝色。"
-                            TextWrapping="Wrap" />
-                    </Grid>
-                </StackPanel>
-            </Border>
-        </StackPanel>
-    </Grid>
+                            <m3:SegmentedListItem
+                                x:Name="VariantRow"
+                                Click="VariantRow_Click"
+                                Content="配色风格"
+                                GroupCount="5"
+                                GroupIndex="1"
+                                InteractionMode="Click"
+                                SupportingContent="{Binding SelectedVariant.Description}">
+                                <m3:SegmentedListItem.TrailingContent>
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <TextBlock Classes="setting-value" Text="{Binding SelectedVariant.Name}" />
+                                        <m3:MaterialSymbol Classes="row-icon" Symbol="UnfoldMore" />
+                                    </StackPanel>
+                                </m3:SegmentedListItem.TrailingContent>
+                            </m3:SegmentedListItem>
+
+                            <m3:SegmentedListItem
+                                Content="明暗"
+                                GroupCount="5"
+                                GroupIndex="2">
+                                <m3:SegmentedListItem.TrailingContent>
+                                    <!--  M3E 的连接按钮组; 单选由 code-behind 维护  -->
+                                    <StackPanel Orientation="Horizontal" Spacing="{m3:Token {x:Static m3:MaterialTokens+Comp+ConnectedButtonGroup.Spacing}}">
+                                        <ToggleButton
+                                            Click="ThemeModeButton_Click"
+                                            Command="{Binding SetThemeModeCommand}"
+                                            CommandParameter="system"
+                                            Content="跟随系统"
+                                            IsChecked="{Binding IsSystemMode, Mode=OneWay}"
+                                            Theme="{StaticResource MaterialConnectedLeadingToggleButtonTheme}" />
+                                        <ToggleButton
+                                            Click="ThemeModeButton_Click"
+                                            Command="{Binding SetThemeModeCommand}"
+                                            CommandParameter="light"
+                                            Content="浅色"
+                                            IsChecked="{Binding IsLightMode, Mode=OneWay}"
+                                            Theme="{StaticResource MaterialConnectedMiddleToggleButtonTheme}" />
+                                        <ToggleButton
+                                            Click="ThemeModeButton_Click"
+                                            Command="{Binding SetThemeModeCommand}"
+                                            CommandParameter="dark"
+                                            Content="深色"
+                                            IsChecked="{Binding IsDarkMode, Mode=OneWay}"
+                                            Theme="{StaticResource MaterialConnectedTrailingToggleButtonTheme}" />
+                                    </StackPanel>
+                                </m3:SegmentedListItem.TrailingContent>
+                            </m3:SegmentedListItem>
+
+                            <m3:SegmentedListItem GroupCount="5" GroupIndex="3">
+                                <m3:SegmentedListItem.Content>
+                                    <controls:FillWidthPanel>
+                                        <StackPanel Margin="0,6" Spacing="6">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Classes="setting-title" Text="对比度" />
+                                                <TextBlock
+                                                    Grid.Column="1"
+                                                    Classes="setting-value"
+                                                    Text="{Binding ContrastText}" />
+                                            </Grid>
+                                            <Slider
+                                                m3:SliderAppearance.IsCentered="True"
+                                                IsSnapToTickEnabled="True"
+                                                LargeChange="0.5"
+                                                Maximum="1"
+                                                Minimum="-1"
+                                                SmallChange="0.5"
+                                                TickFrequency="0.5"
+                                                Value="{Binding ThemeContrast}" />
+                                        </StackPanel>
+                                </controls:FillWidthPanel>
+                                </m3:SegmentedListItem.Content>
+                            </m3:SegmentedListItem>
+
+                            <m3:SegmentedListItem
+                                Command="{Binding ResetAppearanceCommand}"
+                                Content="恢复默认外观"
+                                GroupCount="5"
+                                GroupIndex="4"
+                                InteractionMode="Click"
+                                IsEnabled="{Binding !IsDefaultAppearance}">
+                                <m3:SegmentedListItem.LeadingContent>
+                                    <m3:MaterialSymbol Classes="row-icon" Symbol="RestartAlt" />
+                                </m3:SegmentedListItem.LeadingContent>
+                            </m3:SegmentedListItem>
+                        </StackPanel>
+
+                        <!--  ===== 聊天 =====  -->
+                        <TextBlock Classes="section" Text="聊天" />
+                        <StackPanel Classes="settings-group">
+                            <!--  整行就是开关: 行管理选中状态, 开关只负责显示, 两者共用交互源, 按下行时拇指也有按压反馈  -->
+                            <m3:SegmentedListItem
+                                x:Name="TimeRow"
+                                CheckedChangeRequested="TimeRow_CheckedChangeRequested"
+                                Content="始终显示消息时间"
+                                GroupCount="2"
+                                GroupIndex="0"
+                                Classes="switch-row"
+                                InteractionMode="MultipleSelection"
+                                IsChecked="{Binding AlwaysShowMessageTime, Mode=OneWay}"
+                                SupportingContent="每条消息旁都显示发送时间, 关闭后鼠标停在消息上才显示">
+                                <m3:SegmentedListItem.InteractionSource>
+                                    <m3:MaterialInteractionSource />
+                                </m3:SegmentedListItem.InteractionSource>
+                                <m3:SegmentedListItem.TrailingContent>
+                                    <m3:SwitchDisplay InteractionSource="{Binding #TimeRow.InteractionSource}" IsChecked="{Binding AlwaysShowMessageTime}">
+                                        <!--  只在打开时显示对勾; 隐藏时尺寸为 0, 关闭的拇指保持小圆点  -->
+                                        <m3:SwitchDisplay.ThumbIcon>
+                                            <m3:MaterialSymbol IsVisible="{Binding AlwaysShowMessageTime}" Symbol="Check" />
+                                        </m3:SwitchDisplay.ThumbIcon>
+                                    </m3:SwitchDisplay>
+                                </m3:SegmentedListItem.TrailingContent>
+                            </m3:SegmentedListItem>
+                            <m3:SegmentedListItem
+                                x:Name="MentionRow"
+                                CheckedChangeRequested="MentionRow_CheckedChangeRequested"
+                                Content="高亮 @人"
+                                GroupCount="2"
+                                GroupIndex="1"
+                                Classes="switch-row"
+                                InteractionMode="MultipleSelection"
+                                IsChecked="{Binding HighlightMentions, Mode=OneWay}"
+                                SupportingContent="消息里的 @人 用主题色显示">
+                                <m3:SegmentedListItem.InteractionSource>
+                                    <m3:MaterialInteractionSource />
+                                </m3:SegmentedListItem.InteractionSource>
+                                <m3:SegmentedListItem.TrailingContent>
+                                    <m3:SwitchDisplay InteractionSource="{Binding #MentionRow.InteractionSource}" IsChecked="{Binding HighlightMentions}">
+                                        <!--  只在打开时显示对勾; 隐藏时尺寸为 0, 关闭的拇指保持小圆点  -->
+                                        <m3:SwitchDisplay.ThumbIcon>
+                                            <m3:MaterialSymbol IsVisible="{Binding HighlightMentions}" Symbol="Check" />
+                                        </m3:SwitchDisplay.ThumbIcon>
+                                    </m3:SwitchDisplay>
+                                </m3:SegmentedListItem.TrailingContent>
+                            </m3:SegmentedListItem>
+                        </StackPanel>
+
+                        <!--  ===== 关于 =====  -->
+                        <TextBlock Classes="section" Text="关于" />
+                        <StackPanel Classes="settings-group">
+                            <m3:SegmentedListItem
+                                Content="{Binding AppName}"
+                                GroupCount="2"
+                                GroupIndex="0"
+                                SupportingContent="{Binding VersionText}">
+                                <m3:SegmentedListItem.LeadingContent>
+                                    <Panel Width="40" Height="40">
+                                        <shapeControls:MaterialShapeView Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Primary}}" Shape="{x:Static shapes:MaterialShapeCatalog.Cookie7Sided}" />
+                                        <m3:MaterialSymbol
+                                            Width="22"
+                                            Height="22"
+                                            Fill="1"
+                                            Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnPrimary}}"
+                                            Symbol="Forum" />
+                                    </Panel>
+                                </m3:SegmentedListItem.LeadingContent>
+                            </m3:SegmentedListItem>
+                            <m3:SegmentedListItem
+                                Click="ProjectRow_Click"
+                                Content="项目主页"
+                                GroupCount="2"
+                                GroupIndex="1"
+                                InteractionMode="Click"
+                                SupportingContent="{Binding ProjectUrlText}"
+                                ToolTip.Tip="{x:Static vm:SettingsTabViewModel.ProjectUrl}">
+                                <m3:SegmentedListItem.LeadingContent>
+                                    <m3:MaterialSymbol Classes="row-icon" Symbol="Code" />
+                                </m3:SegmentedListItem.LeadingContent>
+                                <m3:SegmentedListItem.TrailingContent>
+                                    <m3:MaterialSymbol Classes="row-icon" Symbol="OpenInNew" />
+                                </m3:SegmentedListItem.TrailingContent>
+                            </m3:SegmentedListItem>
+                        </StackPanel>
+                    </StackPanel>
+                </controls:FillWidthPanel>
+            </ScrollViewer>
+
+            <m3:DropdownMenu x:Name="VariantMenu" DismissRequested="VariantMenu_DismissRequested" />
+        </Panel>
+    </Border>
 </UserControl>

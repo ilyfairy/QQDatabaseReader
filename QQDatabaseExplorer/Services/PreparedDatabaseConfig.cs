@@ -57,6 +57,15 @@ internal sealed class PreparedNtDatabaseGroup : IDisposable
 
     public string? AndroidRand { get; }
 
+    /// <summary>本人 nt_uid, 打开时识别一次; 认不出为 null</summary>
+    public string? SelfUid { get; init; }
+
+    /// <summary>本人 QQ 号, 配置里填的或按 nt_uid 从资料库换算的; 不知道为 0</summary>
+    public uint SelfUin { get; init; }
+
+    /// <summary>配置里填的本人 QQ 号 (原文), 保存配置时写回</summary>
+    public string? ConfiguredSelfUin { get; init; }
+
     public IEnumerable<IQQDatabase> Databases
     {
         get
@@ -140,6 +149,9 @@ internal sealed class PreparedDatabaseConfig : IDisposable
     public IcalinguaMessageReader? IcalinguaMessageDatabase { get; }
 
     public WeComMessageReader? WeComMessageDatabase { get; init; }
+
+    /// <summary>PCQQ 本人 QQ 号, 打开时识别一次; 认不出为 0</summary>
+    public uint PCQQSelfUin { get; init; }
 
     public string? NtDataPath => NtDatabaseGroup?.NtDataPath;
 

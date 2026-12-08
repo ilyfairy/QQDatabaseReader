@@ -21,16 +21,18 @@ internal sealed class MessageFilterOptionProvider
         ];
     }
 
-    public MessageFilterDialogRequest CreateDialogRequest(
+    /// <summary>
+    /// 给筛选面板读取会话的每日消息数和候选发送人. 直接执行查询,
+    /// 所以要在数据库查询门内调用
+    /// </summary>
+    public MessageFilterOptions LoadOptions(
         AvaQQGroup conversation,
-        MessageFilterCriteria currentFilter,
         IReadOnlyList<MessageSenderFilterOption> fallbackSenderCandidates)
     {
-        return new MessageFilterDialogRequest(
-            conversation.ConversationType,
-            currentFilter,
+        var senderCandidates = TryLoadSenderOptions(conversation);
+        return new MessageFilterOptions(
             LoadDateOptions(conversation),
-            TryLoadSenderOptions(conversation) ?? fallbackSenderCandidates);
+            senderCandidates is { Count: > 0 } ? senderCandidates : fallbackSenderCandidates);
     }
 
     public IReadOnlyList<MessageDateFilterOption> LoadDateOptions(AvaQQGroup conversation)
@@ -42,6 +44,6 @@ internal sealed class MessageFilterOptionProvider
     public IReadOnlyList<MessageSenderFilterOption>? TryLoadSenderOptions(AvaQQGroup conversation)
     {
         return _sources.FirstOrDefault(source => source.CanLoadSenderOptions(conversation))
-            ?.TryLoadSenderOptions(conversation) ?? [];
+            ?.TryLoadSenderOptions(conversation);
     }
 }

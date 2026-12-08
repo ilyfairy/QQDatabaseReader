@@ -34,11 +34,22 @@ internal sealed record MessageRecord(
     byte[]? MessageReactions,
     byte[]? SubContent,
     long ReplyToMessageSeq,
-    uint SenderId);
+    uint SenderId)
+{
+    /// <summary>
+    /// 库所属账号 (本人) 发的, 界面上靠右显示. 认不出本人时都是 false; 系统提示不算.
+    /// 由各平台的工厂方法按各自的规则算 (见 <see cref="MessageRecordFactory"/>)
+    /// </summary>
+    public bool IsOwn { get; init; }
+}
 
 internal static class MessageRecordFactory
 {
-    public static MessageRecord FromQQNtGroup(GroupMessage message)
+    /// <summary>不带本人信息 (<see cref="MessageRecord.IsOwn"/> 为 false), 用于预览和定位</summary>
+    public static MessageRecord FromQQNtGroup(GroupMessage message) => FromQQNtGroup(message, default);
+
+    /// <summary>本人: 发送者 uid (40020) 是本人 uid; 发送者为空的是系统提示. 不看 40013, 迁移和转存的本人消息那里是 0</summary>
+    public static MessageRecord FromQQNtGroup(GroupMessage message, QQNtSelfIdentity self)
     {
         return new MessageRecord(
             message.MessageId,
@@ -59,10 +70,17 @@ internal static class MessageRecordFactory
             message.MessageReactions,
             message.SubContent,
             message.ReplyToMessageSeq,
-            message.SenderId);
+            message.SenderId)
+        {
+            IsOwn = self.IsSender(message.SenderUid, message.SenderId),
+        };
     }
 
-    public static MessageRecord FromQQNtPrivate(PrivateMessage message)
+    /// <inheritdoc cref="FromQQNtGroup(GroupMessage)"/>
+    public static MessageRecord FromQQNtPrivate(PrivateMessage message) => FromQQNtPrivate(message, default);
+
+    /// <summary>规则同群消息; 给自己发消息的会话里对方就是本人, 同样按发送者判断</summary>
+    public static MessageRecord FromQQNtPrivate(PrivateMessage message, QQNtSelfIdentity self)
     {
         return new MessageRecord(
             message.MessageId,
@@ -83,10 +101,14 @@ internal static class MessageRecordFactory
             message.MessageReactions,
             message.SubContent,
             message.ReplyToMessageSeq,
-            message.SenderId);
+            message.SenderId)
+        {
+            IsOwn = self.IsSender(message.SenderUid, message.SenderId),
+        };
     }
 
-    public static MessageRecord FromPCQQ(PCQQMessageRecord message, AvaQQGroup conversation)
+    /// <summary>本人: SenderUin 是本人 QQ 号 (<see cref="PCQQMessageReader.ResolveSelfUin"/> 或配置)</summary>
+    public static MessageRecord FromPCQQ(PCQQMessageRecord message, AvaQQGroup conversation, uint selfUin = 0)
     {
         return new MessageRecord(
             message.MessageRandom,
@@ -109,10 +131,14 @@ internal static class MessageRecordFactory
             null,
             message.Info,
             0,
-            message.SenderUin);
+            message.SenderUin)
+        {
+            IsOwn = selfUin != 0 && message.SenderUin == selfUin,
+        };
     }
 
-    public static MessageRecord FromIcalingua(IcalinguaMessageRecord message, AvaQQGroup conversation)
+    /// <summary>本人: senderId 是本人 QQ 号 (库文件名或配置), 系统消息不算</summary>
+    public static MessageRecord FromIcalingua(IcalinguaMessageRecord message, AvaQQGroup conversation, uint selfUin = 0)
     {
         return new MessageRecord(
             message.MessageId,
@@ -133,10 +159,17 @@ internal static class MessageRecordFactory
             null,
             null,
             0,
-            message.SenderId);
+            message.SenderId)
+        {
+            IsOwn = selfUin != 0 && message.SenderId == selfUin && !message.System,
+        };
     }
 
-    public static MessageRecord FromAndroidMobileQQ(AndroidMobileQQMessageRecord message, AvaQQGroup conversation)
+    /// <summary>
+    /// 本人由类库判断 (<see cref="AndroidMobileQQMessageReader.IsSentBySelf"/>, 按 issend; 群临时会话里 senderuin 存的是群号,
+    /// 不能按号码判断); 不带本人信息时为 false
+    /// </summary>
+    public static MessageRecord FromAndroidMobileQQ(AndroidMobileQQMessageRecord message, AvaQQGroup conversation, bool isOwn = false)
     {
         var senderId = ParseUin(message.SenderUin);
         return new MessageRecord(
@@ -158,7 +191,10 @@ internal static class MessageRecordFactory
             null,
             null,
             0,
-            senderId);
+            senderId)
+        {
+            IsOwn = isOwn,
+        };
     }
 
     private static uint ParseUin(string? value)
@@ -258,6 +294,9 @@ internal sealed class LocalMediaContextFactory
                 null,
                 null);
     }
+
+    /// <summary>当前 QQNT 库的本人, 给合并转发里的消息判断是不是自己发的</summary>
+    public QQNtSelfIdentity GetNtSelf() => _databaseService.NtSelf;
 }
 
 internal sealed record ConversationLoadItem(
@@ -471,6 +510,12 @@ internal interface IMessageDatabaseSource
     WeComMessageReader? FindWeComDatabase(long roomId);
 
     bool HasNtMessageDatabase { get; }
+
+    /// <summary>QQNT 库所属账号 (本人), 打开时识别</summary>
+    QQNtSelfIdentity NtSelf { get; }
+
+    /// <summary>PCQQ 本人 QQ 号, 打开时识别; 认不出为 0</summary>
+    uint PCQQSelfUin { get; }
 }
 
 internal sealed class QQDatabaseServiceMessageDatabaseSource(QQDatabaseService databaseService) : IMessageDatabaseSource
@@ -488,6 +533,10 @@ internal sealed class QQDatabaseServiceMessageDatabaseSource(QQDatabaseService d
     public WeComMessageReader? FindWeComDatabase(long roomId) => databaseService.FindWeComDatabase(roomId);
 
     public bool HasNtMessageDatabase => MessageDatabase is not null || AndroidMessageDatabase is not null;
+
+    public QQNtSelfIdentity NtSelf => databaseService.NtSelf;
+
+    public uint PCQQSelfUin => databaseService.PCQQSelfUin;
 }
 
 internal sealed class MessageDatabaseAvailability
@@ -553,58 +602,6 @@ internal sealed class MessageFilterState
     public void Clear(AvaQQGroup conversation)
     {
         _filters.Remove(conversation.ConversationKey);
-    }
-
-    public static string FormatSummary(MessageFilterCriteria filter)
-    {
-        if (filter.IsEmpty)
-            return string.Empty;
-
-        var parts = new List<string>();
-        if (filter.SelectedDayStartTimes.Count > 0)
-        {
-            var dates = filter.SelectedDayStartTimes
-                .Select(dayStartTime => DateTimeOffset.FromUnixTimeSeconds(dayStartTime).LocalDateTime.ToString("yyyy-MM-dd"))
-                .ToArray();
-            parts.Add(dates.Length <= 3
-                ? string.Join("、", dates)
-                : $"{dates[0]} 等 {dates.Length} 天");
-        }
-        else if (filter.StartTime is not null ||
-            filter.EndTimeExclusive is not null)
-        {
-            var startText = filter.StartTime is null
-                ? "最早"
-                : DateTimeOffset.FromUnixTimeSeconds(filter.StartTime.Value).LocalDateTime.ToString("yyyy-MM-dd");
-            var endText = filter.EndTimeExclusive is null
-                ? "最新"
-                : DateTimeOffset.FromUnixTimeSeconds(filter.EndTimeExclusive.Value).LocalDateTime.AddDays(-1).ToString("yyyy-MM-dd");
-            parts.Add($"{startText} 至 {endText}");
-        }
-
-        if (filter.SenderIds.Count > 0)
-            parts.Add($"发送人 {filter.SenderIds.Count} 个");
-
-        if (!string.IsNullOrWhiteSpace(filter.Text))
-            parts.Add($"文本 {TrimSummaryText(filter.Text)}");
-
-        if (filter.ContentKinds.Count > 0)
-        {
-            var kinds = filter.ContentKinds
-                .Select(MessageContentKindText.GetDisplayName)
-                .ToArray();
-            parts.Add(kinds.Length <= 3
-                ? $"类型 {string.Join("、", kinds)}"
-                : $"类型 {kinds.Length} 个");
-        }
-
-        return string.Join("，", parts);
-    }
-
-    private static string TrimSummaryText(string text)
-    {
-        var trimmed = text.Trim();
-        return trimmed.Length <= 12 ? trimmed : trimmed[..12] + "...";
     }
 }
 

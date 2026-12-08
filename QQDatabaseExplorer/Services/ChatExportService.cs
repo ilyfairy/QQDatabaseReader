@@ -26,7 +26,6 @@ public sealed class ChatExportService
     public const string SchemaVersion = "1.0";
     private const string ExporterName = "QQDatabaseExplorer";
     private const string ViewerName = "QQDatabaseExportViewer";
-    private const string MhtmlBaseUrl = "https://qqdatabaseexport.local/";
     private const string ExportResourceDirectory = "resources";
     private const int ViewerMessageChunkSize = 1000;
     private const int MaxViewerMessageChunkEntries = 65_536;
@@ -153,7 +152,6 @@ public sealed class ChatExportService
         var mediaStore = new ExportMediaStore(
             exportRoot,
             isJsonOnly ? ChatExportContentOptions.None : options.Content,
-            collectForMhtml: options.Format == ChatExportFormat.Mhtml,
             ResolveLocalAvatar,
             cancellationToken);
 
@@ -488,7 +486,8 @@ public sealed class ChatExportService
             message.Reactions.Select(reaction => CreateReaction(reaction, mediaStore)).ToArray(),
             forwardedMessages,
             CreateSystemHint(message, mediaStore),
-            CreateRawMessage(message));
+            CreateRawMessage(message),
+            IsOwn: message.IsOwnMessage && !message.IsSystemHint);
     }
 
     private static ChatExportRawMessage CreateRawMessage(AvaQQMessage message)
@@ -1051,17 +1050,6 @@ public sealed class ChatExportService
             return await WriteMarkdownAsync(exportRoot, document, cancellationToken);
         }
 
-        if (format == ChatExportFormat.Mhtml)
-        {
-            progress?.Report(new ChatExportProgress("打包 MHTML", "直接写入 index.mhtml", 0, 1));
-            return await WriteMhtmlDirectAsync(
-                exportRoot,
-                document,
-                mediaStore,
-                progress,
-                cancellationToken);
-        }
-
         progress?.Report(new ChatExportProgress("复制查看器", "写入离线查看器", 0, 1));
         await CopyViewerAsync(exportRoot, cancellationToken);
         progress?.Report(new ChatExportProgress("写入数据", "保存 resources/chat-data.js", 0, 1));
@@ -1144,9 +1132,18 @@ public sealed class ChatExportService
                 previousDate = date;
             }
 
-            var prefix = $"[{message.LocalTime}] {message.Sender.DisplayName}: ";
+            var prefix = $"[{message.LocalTime}] {CreateMarkdownSenderName(message)}: ";
             await writer.WriteLineAsync(EscapeMarkdown(prefix) + CreateMarkdownContent(message));
         }
+    }
+
+    // 自己发的消息加上标记, 来源里发送者已经叫 "我" 时不加
+    private static string CreateMarkdownSenderName(ChatExportMessage message)
+    {
+        var name = message.Sender.DisplayName;
+        return message.IsOwn && !string.Equals(name.Trim(), "我", StringComparison.Ordinal)
+            ? $"{name} (我)"
+            : name;
     }
 
     private static string CreateMarkdownContent(ChatExportMessage message)
@@ -1307,256 +1304,6 @@ public sealed class ChatExportService
             };
     }
 
-    private static async Task<string> WriteMhtmlDirectAsync(
-        string exportRoot,
-        ChatExportDocument document,
-        ExportMediaStore mediaStore,
-        IProgress<ChatExportProgress>? progress,
-        CancellationToken cancellationToken)
-    {
-        var boundary = "----=_QQDatabaseExplorer_" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
-        var outputPath = Path.Combine(exportRoot, "index.mhtml");
-        try
-        {
-            var viewerDist = FindViewerDistDirectory();
-            var indexHtml = viewerDist is null
-                ? GetFallbackViewerHtml()
-                : await File.ReadAllTextAsync(Path.Combine(viewerDist, "index.html"), cancellationToken);
-            var viewerData = CreateViewerData(document, cancellationToken);
-            var embeddedIndex = InjectMhtmlDataScript(indexHtml, viewerData.ManifestScript);
-            var viewerResources = viewerDist is null
-                ? []
-                : Directory.EnumerateFiles(viewerDist, "*", SearchOption.AllDirectories)
-                    .Where(path => !string.Equals(
-                        Path.GetRelativePath(viewerDist, path),
-                        "index.html",
-                        StringComparison.OrdinalIgnoreCase))
-                    .Select(path => new MhtmlSourceResource(
-                        Path.GetRelativePath(viewerDist, path).Replace('\\', '/'),
-                        path,
-                        false))
-                    .ToArray();
-            var mediaResources = mediaStore.MhtmlResources
-                .OrderBy(static resource => resource.RelativePath, StringComparer.Ordinal)
-                .ToArray();
-            var totalParts = checked(
-                1 + viewerData.MessageChunks.Count + viewerResources.Length + mediaResources.Length);
-
-            await using var stream = new FileStream(
-                outputPath,
-                FileMode.Create,
-                FileAccess.Write,
-                FileShare.None,
-                128 * 1024,
-                FileOptions.SequentialScan);
-            await using var writer = new StreamWriter(stream, new UTF8Encoding(false));
-
-            await writer.WriteLineAsync("MIME-Version: 1.0");
-            await writer.WriteLineAsync($"Content-Type: multipart/related; type=\"text/html\"; boundary=\"{boundary}\"");
-            await writer.WriteLineAsync();
-
-            await WriteMhtmlPartAsync(
-                writer,
-                boundary,
-                "text/html; charset=utf-8",
-                MhtmlBaseUrl + "index.html",
-                Encoding.UTF8.GetBytes(embeddedIndex),
-                cancellationToken);
-            progress?.Report(new ChatExportProgress(
-                "打包 MHTML",
-                "写入查看器和聊天数据",
-                1,
-                totalParts));
-
-            var completedParts = 1;
-            foreach (var resource in viewerData.MessageChunks)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                await WriteMhtmlPartAsync(
-                    writer,
-                    boundary,
-                    "text/javascript; charset=utf-8",
-                    MhtmlBaseUrl + EscapeRelativeUrl(resource.RelativePath),
-                    Encoding.UTF8.GetBytes(CreateViewerMessageChunkScript(resource)),
-                    cancellationToken);
-                completedParts++;
-                ReportMhtmlResourceProgress(progress, completedParts, totalParts);
-            }
-
-            foreach (var resource in viewerResources)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                await WriteMhtmlPartAsync(
-                    writer,
-                    boundary,
-                    GetContentType(resource.SourcePath),
-                    MhtmlBaseUrl + EscapeRelativeUrl(resource.RelativePath),
-                    resource.SourcePath,
-                    resource.DecodeMarketFace,
-                    cancellationToken);
-                completedParts++;
-                ReportMhtmlResourceProgress(progress, completedParts, totalParts);
-            }
-
-            foreach (var resource in mediaResources)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (resource.Content is not null)
-                {
-                    await WriteMhtmlPartAsync(
-                        writer,
-                        boundary,
-                        GetContentType(resource.RelativePath),
-                        MhtmlBaseUrl + EscapeRelativeUrl(resource.RelativePath),
-                        resource.Content,
-                        cancellationToken);
-                }
-                else
-                {
-                    await WriteMhtmlPartAsync(
-                        writer,
-                        boundary,
-                        GetContentType(resource.RelativePath),
-                        MhtmlBaseUrl + EscapeRelativeUrl(resource.RelativePath),
-                        resource.SourcePath!,
-                        resource.DecodeMarketFace,
-                        cancellationToken);
-                }
-
-                completedParts++;
-                ReportMhtmlResourceProgress(progress, completedParts, totalParts);
-            }
-
-            await writer.WriteLineAsync($"--{boundary}--");
-            return outputPath;
-        }
-        catch
-        {
-            TryDeleteFile(outputPath);
-            throw;
-        }
-    }
-
-    private static void ReportMhtmlResourceProgress(
-        IProgress<ChatExportProgress>? progress,
-        int completedParts,
-        int totalParts)
-    {
-        progress?.Report(new ChatExportProgress(
-            "打包 MHTML",
-            $"写入资源 {completedParts - 1}/{totalParts - 1}",
-            completedParts,
-            totalParts));
-    }
-
-    private static string InjectMhtmlDataScript(string indexHtml, string chatScript)
-    {
-        var inlineSafeScript = chatScript.Replace("</script", "<\\/script", StringComparison.OrdinalIgnoreCase);
-        var dataScript = "<script>" + inlineSafeScript + "</script>";
-        var headEnd = indexHtml.IndexOf("</head>", StringComparison.OrdinalIgnoreCase);
-        if (headEnd >= 0)
-            return indexHtml.Insert(headEnd, "    " + dataScript + Environment.NewLine);
-
-        return dataScript + Environment.NewLine + indexHtml;
-    }
-
-    private static async Task WriteMhtmlPartAsync(
-        TextWriter writer,
-        string boundary,
-        string contentType,
-        string contentLocation,
-        byte[] content,
-        CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        await writer.WriteLineAsync($"--{boundary}");
-        await writer.WriteLineAsync($"Content-Type: {contentType}");
-        await writer.WriteLineAsync("Content-Transfer-Encoding: base64");
-        await writer.WriteLineAsync($"Content-Location: {contentLocation}");
-        await writer.WriteLineAsync();
-
-        var base64 = Convert.ToBase64String(content);
-        for (var i = 0; i < base64.Length; i += 76)
-        {
-            await writer.WriteLineAsync(base64.Substring(i, Math.Min(76, base64.Length - i)));
-        }
-
-        await writer.WriteLineAsync();
-    }
-
-    private static async Task WriteMhtmlPartAsync(
-        TextWriter writer,
-        string boundary,
-        string contentType,
-        string contentLocation,
-        string filePath,
-        bool decodeMarketFace,
-        CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        await writer.WriteLineAsync($"--{boundary}");
-        await writer.WriteLineAsync($"Content-Type: {contentType}");
-        await writer.WriteLineAsync("Content-Transfer-Encoding: base64");
-        await writer.WriteLineAsync($"Content-Location: {contentLocation}");
-        await writer.WriteLineAsync();
-
-        await using var fileStream = OpenSourceFile(filePath);
-        await WriteBase64StreamAsync(writer, fileStream, decodeMarketFace, cancellationToken);
-
-        await writer.WriteLineAsync();
-    }
-
-    private static async Task WriteBase64StreamAsync(
-        TextWriter writer,
-        Stream source,
-        bool decodeMarketFace,
-        CancellationToken cancellationToken)
-    {
-        var buffer = ArrayPool<byte>.Shared.Rent(128 * 1024 + 2);
-        try
-        {
-            var carryCount = 0;
-            long sourceOffset = 0;
-            while (true)
-            {
-                var read = await source.ReadAsync(
-                    buffer.AsMemory(carryCount, buffer.Length - carryCount),
-                    cancellationToken);
-                if (read > 0 && decodeMarketFace)
-                    ExportMediaStore.DecodeMarketFaceBytes(buffer.AsSpan(carryCount, read), sourceOffset);
-                sourceOffset += read;
-
-                var available = carryCount + read;
-                var processed = read == 0 ? available : available - available % 3;
-                if (processed > 0)
-                {
-                    var base64 = Convert.ToBase64String(buffer, 0, processed);
-                    for (var i = 0; i < base64.Length; i += 76)
-                    {
-                        await writer.WriteLineAsync(
-                            base64.AsMemory(i, Math.Min(76, base64.Length - i)),
-                            cancellationToken);
-                    }
-                }
-
-                carryCount = available - processed;
-                if (carryCount > 0)
-                    Buffer.BlockCopy(buffer, processed, buffer, 0, carryCount);
-                if (read == 0)
-                    break;
-            }
-        }
-        finally
-        {
-            ArrayPool<byte>.Shared.Return(buffer);
-        }
-    }
-
-    private sealed record MhtmlSourceResource(
-        string RelativePath,
-        string SourcePath,
-        bool DecodeMarketFace);
-
     // 导出的媒体可能在 tar / zip 归档里 (例如 sdcard.tar\Tencent\MobileQQ\chatpic\...)
     private static Stream OpenSourceFile(string path)
     {
@@ -1584,33 +1331,6 @@ public sealed class ChatExportService
             relativePath
                 .Split('/', StringSplitOptions.RemoveEmptyEntries)
                 .Select(Uri.EscapeDataString));
-    }
-
-    private static string GetContentType(string filePath)
-    {
-        return Path.GetExtension(filePath).ToLowerInvariant() switch
-        {
-            ".html" or ".htm" => "text/html; charset=utf-8",
-            ".js" => "text/javascript; charset=utf-8",
-            ".json" => "application/json; charset=utf-8",
-            ".css" => "text/css; charset=utf-8",
-            ".png" => "image/png",
-            ".jpg" or ".jpeg" => "image/jpeg",
-            ".gif" => "image/gif",
-            ".webp" => "image/webp",
-            ".svg" => "image/svg+xml",
-            ".bmp" => "image/bmp",
-            ".ico" => "image/x-icon",
-            ".mp3" => "audio/mpeg",
-            ".wav" => "audio/wav",
-            ".ogg" => "audio/ogg",
-            ".amr" => "audio/amr",
-            ".silk" => "audio/silk",
-            ".mp4" => "video/mp4",
-            ".webm" => "video/webm",
-            ".mov" => "video/quicktime",
-            _ => "application/octet-stream",
-        };
     }
 
     private static async Task CopyViewerAsync(string exportRoot, CancellationToken cancellationToken)
@@ -1902,9 +1622,7 @@ public sealed class ChatExportService
         private readonly Dictionary<string, string> _copiedFilesByHash = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, string> _copiedImagesByHash = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, string?> _downloadedAvatars = new(StringComparer.OrdinalIgnoreCase);
-        private readonly Dictionary<string, MhtmlMediaResource> _mhtmlResources = new(StringComparer.OrdinalIgnoreCase);
         private readonly ChatExportContentOptions _options;
-        private readonly bool _collectForMhtml;
         private readonly Func<string, (string? File, byte[]? Image)?> _resolveLocalAvatar;
         private readonly CancellationToken _cancellationToken;
         private static readonly HttpClient AvatarHttpClient = CreateAvatarHttpClient();
@@ -1912,18 +1630,14 @@ public sealed class ChatExportService
         public ExportMediaStore(
             string exportRoot,
             ChatExportContentOptions options,
-            bool collectForMhtml,
             Func<string, (string? File, byte[]? Image)?> resolveLocalAvatar,
             CancellationToken cancellationToken)
         {
             _exportRoot = exportRoot;
             _options = options;
-            _collectForMhtml = collectForMhtml;
             _resolveLocalAvatar = resolveLocalAvatar;
             _cancellationToken = cancellationToken;
         }
-
-        public IReadOnlyCollection<MhtmlMediaResource> MhtmlResources => _mhtmlResources.Values;
 
         public string? CopyAvatar(string? path, string? url)
         {
@@ -1949,14 +1663,6 @@ public sealed class ChatExportService
         {
             if (string.IsNullOrWhiteSpace(relativePath))
                 return null;
-
-            if (_collectForMhtml)
-            {
-                return _mhtmlResources.TryGetValue(relativePath, out var resource) &&
-                       resource.SourcePath is not null
-                    ? LocalImageFile.TryGetImageSize(resource.SourcePath)
-                    : null;
-            }
 
             var fullPath = Path.GetFullPath(Path.Combine(
                 _exportRoot,
@@ -2059,12 +1765,6 @@ public sealed class ChatExportService
             var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sourceUrl))).ToLowerInvariant()[..12];
             var relativePath = $"{relativeDirectory}/avatar_{hash}{extension}";
             _cancellationToken.ThrowIfCancellationRequested();
-            if (_collectForMhtml)
-            {
-                _mhtmlResources[relativePath] = new MhtmlMediaResource(relativePath, null, bytes, false);
-                return relativePath;
-            }
-
             var targetPath = Path.Combine(
                 _exportRoot,
                 relativePath.Replace('/', Path.DirectorySeparatorChar));
@@ -2175,16 +1875,6 @@ public sealed class ChatExportService
 
         private void StoreFileResource(string sourcePath, string relativePath, bool decodeMarketFace)
         {
-            if (_collectForMhtml)
-            {
-                _mhtmlResources[relativePath] = new MhtmlMediaResource(
-                    relativePath,
-                    sourcePath,
-                    null,
-                    decodeMarketFace);
-                return;
-            }
-
             var targetPath = Path.Combine(
                 _exportRoot,
                 relativePath.Replace('/', Path.DirectorySeparatorChar));
@@ -2343,11 +2033,9 @@ public sealed class ChatExportService
 
         private bool ResourcePathExists(string relativePath)
         {
-            return _collectForMhtml
-                ? _mhtmlResources.ContainsKey(relativePath)
-                : File.Exists(Path.Combine(
-                    _exportRoot,
-                    relativePath.Replace('/', Path.DirectorySeparatorChar)));
+            return File.Exists(Path.Combine(
+                _exportRoot,
+                relativePath.Replace('/', Path.DirectorySeparatorChar)));
         }
 
         private static string CreateUniqueFileName(string fullPath, string? extensionOverride = null)
@@ -2461,12 +2149,6 @@ public sealed class ChatExportService
             }
         }
     }
-
-    private sealed record MhtmlMediaResource(
-        string RelativePath,
-        string? SourcePath,
-        byte[]? Content,
-        bool DecodeMarketFace);
 }
 
 public sealed class ChatExportSource

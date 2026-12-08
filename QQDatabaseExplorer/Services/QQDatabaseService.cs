@@ -24,9 +24,15 @@ public partial class QQDatabaseService
 
     public QQAndroidMessageReader? AndroidMessageDatabase => _qqNtDatabases.AndroidMessageDatabase;
 
+    /// <summary>QQNT 库所属账号 (本人), 打开时识别; 认不出时为空</summary>
+    internal QQNtSelfIdentity NtSelf => _qqNtDatabases.Self;
+
     private PCQQDatabaseRuntimeGroup _pcqqDatabase = PCQQDatabaseRuntimeGroup.Empty;
 
     public PCQQMessageReader? PCQQMessageDatabase => _pcqqDatabase.MessageDatabase;
+
+    /// <summary>PCQQ 本人 QQ 号, 打开时识别; 认不出为 0</summary>
+    public uint PCQQSelfUin => _pcqqDatabase.SelfUin;
 
     private AndroidMobileQQDatabaseRuntimeGroup _androidMobileQQDatabase = AndroidMobileQQDatabaseRuntimeGroup.Empty;
 

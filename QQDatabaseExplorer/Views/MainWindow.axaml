@@ -1,49 +1,185 @@
-<u:UrsaWindow
+<Window
     x:Class="QQDatabaseExplorer.Views.MainWindow"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:QQDatabaseExplorer.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    xmlns:u="https://irihi.tech/ursa"
-    xmlns:views="clr-namespace:QQDatabaseExplorer.Views"
+    xmlns:shapeControls="using:MaterialShapes.Controls"
+    xmlns:shapes="using:MaterialShapes"
     xmlns:vm="using:QQDatabaseExplorer.ViewModels"
     Title="QQDatabaseExplorer"
-    Width="1200"
-    Height="800"
-    d:DesignWidth="1200"
+    Width="1280"
+    Height="820"
+    MinWidth="900"
+    MinHeight="560"
     d:DesignHeight="800"
+    d:DesignWidth="1200"
+    x:DataType="vm:MainViewModel"
+    Classes="m3-window"
     Icon="/Assets/avalonia-logo.ico"
-    Padding="0,32,0,0"
     WindowStartupLocation="CenterScreen"
     mc:Ignorable="d">
-    <u:UrsaWindow.LeftContent>
-        <StackPanel
-            Height="32"
-            Margin="8,0,0,0"
-            VerticalAlignment="Top"
-            Orientation="Horizontal"
-            Spacing="8">
-            <Image
-                Width="20"
-                Height="20"
-                VerticalAlignment="Center"
-                Source="/Assets/avalonia-logo.ico" />
-            <Menu VerticalAlignment="Center">
-                <MenuItem Header="文件">
-                    <MenuItem Header="打开QQNT数据库" Click="OpenMenuItem_Click" />
-                    <MenuItem Header="打开PCQQ数据库" Click="OpenPCQQMenuItem_Click" />
-                    <MenuItem Header="打开AndroidQQ数据库" Click="OpenAndroidMobileQQMenuItem_Click" />
-                    <MenuItem Header="打开AndroidQQNT数据库" Click="OpenAndroidQQNTMenuItem_Click" />
-                    <MenuItem Header="打开Icalingua数据库" Click="OpenIcalinguaMenuItem_Click" />
-                    <MenuItem Header="打开企业微信数据库" Click="OpenWeComMenuItem_Click" />
-                    <Separator />
-                    <MenuItem Header="打开数据库配置" Click="LoadConfigMenuItem_Click" />
-                    <MenuItem Header="保存数据库配置" Click="SaveConfigMenuItem_Click" />
-                    <MenuItem Header="关闭数据库配置" Click="CloseConfigMenuItem_Click" />
-                    <Separator />
-                    <MenuItem Header="退出" Click="ExitMenuItem_Click" />
-                </MenuItem>
-            </Menu>
-        </StackPanel>
-    </u:UrsaWindow.LeftContent>
-</u:UrsaWindow>
+
+    <Panel x:Name="Root">
+        <!--  从左上角晕开的淡淡强调色, 仿照参考应用  -->
+        <Border
+            Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.PrimaryContainer}}"
+            IsHitTestVisible="False"
+            Opacity="0.3">
+            <Border.OpacityMask>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                    <GradientStop Offset="0" Color="#FF000000" />
+                    <GradientStop Offset="0.7" Color="#00000000" />
+                </LinearGradientBrush>
+            </Border.OpacityMask>
+        </Border>
+
+        <Grid ColumnDefinitions="Auto,*" RowDefinitions="48,*">
+
+            <!--  ===== 标题栏 =====  -->
+            <Border
+                Grid.Row="0"
+                Grid.ColumnSpan="2"
+                Background="Transparent"
+                WindowDecorationProperties.ElementRole="TitleBar" />
+            <!--  应用图标在导航栏正上方, 后面是应用名; 右边是数据库菜单和窗口按钮  -->
+            <Grid
+                Grid.Row="0"
+                Grid.ColumnSpan="2"
+                ColumnDefinitions="72,Auto,*,Auto,Auto">
+                <!--  macOS 的红绿灯按钮占这个位置, 不显示图标  -->
+                <Panel
+                    Width="28"
+                    Height="28"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    IsHitTestVisible="False"
+                    IsVisible="{OnPlatform True, macOS=False}">
+                    <shapeControls:MaterialShapeView Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Primary}}" Shape="{x:Static shapes:MaterialShapeCatalog.Cookie7Sided}" />
+                    <m3:MaterialSymbol
+                        Width="16"
+                        Height="16"
+                        Fill="1"
+                        Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnPrimary}}"
+                        Symbol="Forum" />
+                </Panel>
+                <TextBlock
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}"
+                    IsHitTestVisible="False"
+                    Text="QQDatabaseExplorer"
+                    m3:MaterialText.Style="{m3:Typography TitleMediumEmphasized}" />
+
+                <!--  打开, 关闭数据库和数据库配置的菜单  -->
+                <Button
+                    x:Name="OpenButton"
+                    Grid.Column="3"
+                    Margin="0,0,8,0"
+                    VerticalAlignment="Center"
+                    m3:MaterialButton.Icon="{m3:Symbol FolderOpen}"
+                    Click="OpenButton_Click"
+                    Content="打开数据库"
+                    Theme="{StaticResource MaterialTextButtonTheme}"
+                    WindowDecorationProperties.ElementRole="User" />
+
+                <controls:CaptionButtons Grid.Column="4" />
+            </Grid>
+
+            <!--  ===== 导航栏 =====  -->
+            <!--  窄导航轨 (72 宽, 见 Services/AppTokenSource), 选中色块在轨道里居中  -->
+            <m3:NavigationRail
+                x:Name="Rail"
+                Grid.Row="1"
+                Grid.Column="0"
+                Margin="0,4,0,0"
+                Background="Transparent" />
+
+            <!--  ===== 页面 =====  -->
+            <ContentControl
+                x:Name="PageHost"
+                Grid.Row="1"
+                Grid.Column="1" />
+        </Grid>
+
+        <!--  全窗口图片查看器, 从消息里的图片打开  -->
+        <controls:ImageViewerOverlay x:Name="ImageViewer" />
+
+        <!--  标题栏的数据库菜单: 打开, 配置, 关闭三组, 组间有间距 (M3E 分组菜单)  -->
+        <m3:DropdownMenuPopup x:Name="OpenMenu" DismissRequested="OpenMenu_DismissRequested">
+            <m3:DropdownMenuPopup.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Spacing="2" />
+                </ItemsPanelTemplate>
+            </m3:DropdownMenuPopup.ItemsPanel>
+            <m3:DropdownMenuGroup>
+                <m3:DropdownMenuGroupLabel Content="打开数据库" />
+                <m3:DropdownMenuItem
+                    Click="OpenQQNT_Click"
+                    Theme="{StaticResource MaterialExpressiveDropdownMenuItemTheme}"
+                    Content="QQNT"
+                    LeadingIcon="{m3:Symbol DesktopWindows}"
+                    SupportingText="Windows QQ 的 nt_msg.db" />
+                <m3:DropdownMenuItem
+                    Click="OpenAndroidQQNT_Click"
+                    Theme="{StaticResource MaterialExpressiveDropdownMenuItemTheme}"
+                    Content="安卓 QQNT"
+                    LeadingIcon="{m3:Symbol Smartphone}"
+                    SupportingText="新版安卓 QQ 的 nt_msg.db" />
+                <m3:DropdownMenuItem
+                    Click="OpenAndroidMobileQQ_Click"
+                    Theme="{StaticResource MaterialExpressiveDropdownMenuItemTheme}"
+                    Content="旧版安卓 QQ"
+                    LeadingIcon="{m3:Symbol PhoneAndroid}"
+                    SupportingText="com.tencent.mobileqq 数据目录" />
+                <m3:DropdownMenuItem
+                    Click="OpenPCQQ_Click"
+                    Theme="{StaticResource MaterialExpressiveDropdownMenuItemTheme}"
+                    Content="PCQQ"
+                    LeadingIcon="{m3:Symbol Computer}"
+                    SupportingText="旧版电脑 QQ 的 Msg3.0.db" />
+                <m3:DropdownMenuItem
+                    Click="OpenIcalingua_Click"
+                    Theme="{StaticResource MaterialExpressiveDropdownMenuItemTheme}"
+                    Content="Icalingua"
+                    LeadingIcon="{m3:Symbol Terminal}"
+                    SupportingText="eqq*.db" />
+                <m3:DropdownMenuItem
+                    Click="OpenWeCom_Click"
+                    Theme="{StaticResource MaterialExpressiveDropdownMenuItemTheme}"
+                    Content="企业微信"
+                    LeadingIcon="{m3:Symbol Work}"
+                    SupportingText="Windows 企业微信的 message.db" />
+            </m3:DropdownMenuGroup>
+            <m3:DropdownMenuGroup>
+                <m3:DropdownMenuGroupLabel Content="数据库配置" />
+                <m3:DropdownMenuItem
+                    Theme="{StaticResource MaterialExpressiveDropdownMenuItemTheme}"
+                    Click="LoadConfig_Click"
+                    Content="打开数据库配置"
+                    LeadingIcon="{m3:Symbol FileOpen}" />
+                <m3:DropdownMenuItem
+                    Theme="{StaticResource MaterialExpressiveDropdownMenuItemTheme}"
+                    Click="SaveConfig_Click"
+                    Content="保存数据库配置"
+                    LeadingIcon="{m3:Symbol Save}" />
+            </m3:DropdownMenuGroup>
+            <m3:DropdownMenuGroup>
+                <m3:DropdownMenuItem
+                    Theme="{StaticResource MaterialExpressiveDropdownMenuItemTheme}"
+                    x:Name="CloseAllItem"
+                    Click="CloseAll_Click"
+                    Content="关闭全部数据库"
+                    LeadingIcon="{m3:Symbol FolderOff}" />
+            </m3:DropdownMenuGroup>
+        </m3:DropdownMenuPopup>
+
+        <m3:SnackbarHost
+            x:Name="Snackbars"
+            Margin="0,0,0,24"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Bottom" />
+    </Panel>
+</Window>

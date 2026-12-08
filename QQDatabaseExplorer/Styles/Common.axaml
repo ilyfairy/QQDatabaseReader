@@ -1,0 +1,203 @@
+<Styles
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ca="https://github.com/Shirasagi0012/ComposeAnimation"
+    xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+    xmlns:shapes="using:MaterialShapes.Controls">
+    <!--  各页面共用的部件. 颜色只用 token, 浅色, 深色和自定义配色都适用  -->
+
+    <!--  ===== 文字角色 =====  -->
+    <Style Selector="TextBlock.page-title">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography HeadlineSmall}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurface}" />
+    </Style>
+    <Style Selector="TextBlock.page-lead">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography BodyMedium}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.section">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography TitleSmallEmphasized}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.Primary}" />
+        <Setter Property="Margin" Value="16,8,16,0" />
+    </Style>
+    <Style Selector="TextBlock.title">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography TitleMedium}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurface}" />
+    </Style>
+    <Style Selector="TextBlock.body">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography BodyMedium}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurface}" />
+    </Style>
+    <Style Selector="TextBlock.sub">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography BodySmall}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+    </Style>
+    <Style Selector="TextBlock.label">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography LabelMedium}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurfaceVariant}" />
+    </Style>
+    <Style Selector="TextBlock.error">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography BodySmall}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.Error}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <!--  ===== 表面 =====  -->
+    <!--  每个页面所在的圆角内容面板, 四周露出带底色的窗口  -->
+    <Style Selector="Border.content-pane">
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.ExtraLargeTopStart}" />
+        <Setter Property="ClipToBounds" Value="True" />
+        <Setter Property="Background" Value="{StaticResource M3.Surface}" />
+    </Style>
+    <!--  内容面板上的卡片: 浅色模式下接近白色, 深色模式下用更亮一级的容器色  -->
+    <Style Selector="Border.card">
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.LargeIncreased}" />
+        <Setter Property="Padding" Value="16" />
+        <Setter Property="Background" Value="{StaticResource M3.SurfaceContainerLow}" />
+    </Style>
+    <Style Selector="Border.outlined-card">
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Large}" />
+        <Setter Property="Padding" Value="12" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderBrush" Value="{StaticResource M3.OutlineVariant}" />
+        <Setter Property="Background" Value="{StaticResource M3.SurfaceContainerLowest}" />
+    </Style>
+    <Style Selector="Border.icon-tile">
+        <Setter Property="Width" Value="40" />
+        <Setter Property="Height" Value="40" />
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Medium}" />
+        <Setter Property="Background" Value="{StaticResource M3.SecondaryContainer}" />
+        <Setter Property="TextElement.Foreground" Value="{StaticResource M3.OnSecondaryContainer}" />
+    </Style>
+    <Style Selector="Border.icon-tile > m3|MaterialSymbol">
+        <Setter Property="Width" Value="22" />
+        <Setter Property="Height" Value="22" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.avatar-placeholder">
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Full}" />
+        <Setter Property="Background" Value="{StaticResource M3.SurfaceContainerHighest}" />
+    </Style>
+    <!--  浮在列表上的小胶囊 (翻页进度, 简短状态)  -->
+    <Style Selector="Border.floating-pill">
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Full}" />
+        <Setter Property="Padding" Value="14,8" />
+        <Setter Property="Background" Value="{StaticResource M3.SurfaceContainerHigh}" />
+        <Setter Property="BoxShadow" Value="0 2 6 0 #26000000" />
+        <Setter Property="TextElement.Foreground" Value="{StaticResource M3.OnSurface}" />
+    </Style>
+
+    <!--
+        右键菜单 (MaterialMenuFlyout) 的阴影: 库的菜单模板把阴影写死为 0, 样式改不动, 改在整个菜单上加投影,
+        沿圆角外形, 接近 M3 的 2 级阴影. 弹出层是独立的透明小窗口, 四周留出边距才画得下阴影;
+        ContextMenuHelper 把弹出位置往回偏同样的距离, 菜单仍在鼠标处
+    -->
+    <Style Selector="MenuFlyoutPresenter">
+        <Setter Property="Margin" Value="12" />
+        <Setter Property="Effect">
+            <DropShadowEffect BlurRadius="10" Color="Black" OffsetX="0" OffsetY="2" Opacity="0.28" />
+        </Setter>
+    </Style>
+
+    <!--
+        输入框下面的补全建议浮层: 和 M3 菜单一样的容器色, 圆角和 2 级阴影.
+        宽度和输入框相同, 左边和输入框对齐
+    -->
+    <Style Selector="Border.suggestion-surface">
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Large}" />
+        <Setter Property="Padding" Value="4" />
+        <!--  和标题栏的数据库菜单同一个底色, 在左栏的底色上分得出来  -->
+        <Setter Property="Background" Value="{StaticResource M3.SurfaceContainerLow}" />
+        <Setter Property="BoxShadow" Value="0 1 2 0 #4D000000, 0 2 6 2 #26000000" />
+    </Style>
+    <Style Selector="m3|ListItem.suggestion">
+        <Setter Property="ContainerColor" Value="Transparent" />
+    </Style>
+
+    <!--  ===== 窗口内对话框 (DialogService 把每个对话框视图包在 dialog-surface 里)  =====  -->
+    <Style Selector="Border.dialog-surface">
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.ExtraLarge}" />
+        <Setter Property="Padding" Value="20" />
+        <Setter Property="ClipToBounds" Value="True" />
+        <Setter Property="Background" Value="{StaticResource M3.SurfaceContainerHigh}" />
+        <Setter Property="TextElement.Foreground" Value="{StaticResource M3.OnSurface}" />
+    </Style>
+    <Style Selector="TextBlock.dialog-title">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography HeadlineSmall}" />
+        <Setter Property="Foreground" Value="{StaticResource M3.OnSurface}" />
+        <Setter Property="Margin" Value="0,0,0,16" />
+    </Style>
+    <Style Selector="StackPanel.dialog-actions">
+        <Setter Property="Orientation" Value="Horizontal" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="Spacing" Value="8" />
+        <Setter Property="Margin" Value="0,20,0,0" />
+    </Style>
+
+    <!--  ===== 输入框 =====  -->
+    <!--
+        所有输入框都用库的描边输入框 (Theme="{StaticResource MaterialOutlinedTextFieldTheme}"), 这里只加底色和圆角.
+        底色取 SurfaceContainerHighest, 和 M3 填充输入框的容器同一色调. 不要在样式里设 BorderBrush 或 LabelPosition:
+        描边颜色和粗细, 标签浮到描边缺口上都随聚焦/悬停/错误状态由库做动画, 样式里的值会盖掉这些状态
+    -->
+    <Style Selector="TextBox.field">
+        <Setter Property="Background" Value="{StaticResource M3.SurfaceContainerHighest}" />
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Large}" />
+    </Style>
+    <!--
+        搜索框: 全圆角, 左边放搜索图标 (m3:MaterialTextField.LeadingIcon). 放在列表顶上, 用紧凑的 40 高
+        (库默认 56): 显式 Height 和 Padding 优先于库的最小高度 Token, 文字用 BodyMedium
+    -->
+    <Style Selector="TextBox.search-field">
+        <Setter Property="Background" Value="{StaticResource M3.SurfaceContainerHighest}" />
+        <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.LargeIncreased}" />
+        <Setter Property="Height" Value="40" />
+        <Setter Property="Padding" Value="12,8" />
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography BodyMedium}" />
+        <!--  BodyMedium 的行高 20 比输入区 (24) 矮, 文字会贴上边; 行高撑到 24 让文字垂直居中  -->
+        <Setter Property="LineHeight" Value="24" />
+    </Style>
+    <!--  出错时下面要显示辅助文字, 不能固定 40 高, 否则文字被裁掉  -->
+    <Style Selector="TextBox.search-field[(m3|MaterialTextField.IsError)=True]">
+        <Setter Property="Height" Value="NaN" />
+    </Style>
+
+    <!--  页面状态 (空状态, 有数据, 加载中) 之间切换: 进入时淡入并从 0.96 放大, 离开时淡出  -->
+    <Style Selector="ca|AnimatedVisibility.state">
+        <Setter Property="Enter">
+            <ca:EnterTransitionGroup>
+                <ca:FadeIn />
+                <ca:ScaleIn InitialScale="0.96" />
+            </ca:EnterTransitionGroup>
+        </Setter>
+        <Setter Property="Exit">
+            <ca:FadeOut />
+        </Setter>
+    </Style>
+
+    <!--  ===== 空状态和加载状态 =====  -->
+    <Style Selector="StackPanel.empty-state">
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="MaxWidth" Value="420" />
+        <Setter Property="Spacing" Value="12" />
+    </Style>
+    <Style Selector="StackPanel.empty-state > TextBlock.title">
+        <Setter Property="m3:MaterialText.Style" Value="{m3:Typography TitleLarge}" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="TextAlignment" Value="Center" />
+    </Style>
+    <Style Selector="StackPanel.empty-state > TextBlock.page-lead">
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="TextAlignment" Value="Center" />
+    </Style>
+    <!--  controls:SmoothLoadingIndicator 的配色  -->
+    <Style Selector="Border.smooth-loading">
+        <Setter Property="Background" Value="{StaticResource M3.PrimaryContainer}" />
+    </Style>
+    <Style Selector="shapes|MaterialShapeView.smooth-loading-shape">
+        <Setter Property="Background" Value="{StaticResource M3.Primary}" />
+    </Style>
+</Styles>

@@ -1,0 +1,506 @@
+<UserControl
+    x:Class="QQDatabaseExplorer.Views.MessageFilterPanel"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:QQDatabaseExplorer.Controls"
+    xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+    xmlns:models="using:QQDatabaseExplorer.Models"
+    xmlns:primitives="using:Avalonia.Controls.Primitives"
+    xmlns:vm="using:QQDatabaseExplorer.ViewModels"
+    Width="360"
+    x:DataType="vm:MessageFilterPanelViewModel">
+    <!--  消息页的筛选侧面板: 每次改动立即生效, 消息上方的标签显示结果  -->
+
+    <UserControl.KeyBindings>
+        <KeyBinding Command="{Binding CloseCommand}" Gesture="Escape" />
+    </UserControl.KeyBindings>
+
+    <UserControl.Styles>
+        <!--  面板浮在内容面板上  -->
+        <Style Selector="Border.filter-panel">
+            <Setter Property="Margin" Value="4,4,12,12" />
+            <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.ExtraLarge}" />
+            <Setter Property="ClipToBounds" Value="True" />
+            <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerLow}}" />
+            <Setter Property="TextElement.Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" />
+        </Style>
+        <Style Selector="TextBlock.panel-title">
+            <Setter Property="m3:MaterialText.Style" Value="{m3:Typography TitleLarge}" />
+            <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <!--  分节标题: 标题, 该节有条件时还有一个小的清除按钮  -->
+        <Style Selector="Grid.section-header">
+            <Setter Property="MinHeight" Value="32" />
+        </Style>
+        <Style Selector="Grid.section-header > TextBlock.section">
+            <Setter Property="Margin" Value="4,0,0,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.section-action">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <!--  消息类型标签: 颜色和选中过渡用库的默认值, 选中时加对勾 (图标槽自带进出动画)  -->
+        <Style Selector="m3|FilterChip.kind">
+            <Setter Property="Height" Value="32" />
+        </Style>
+        <Style Selector="m3|FilterChip.kind:selected">
+            <Setter Property="LeadingIcon">
+                <Template>
+                    <m3:MaterialSymbol Symbol="Check" />
+                </Template>
+            </Setter>
+        </Style>
+
+        <!--  日历, 仿照 M3 日期选择器的样式  -->
+        <Style Selector="Button.calendar-title">
+            <Setter Property="Height" Value="36" />
+            <Setter Property="Padding" Value="12,0,6,0" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}" />
+        </Style>
+        <Style Selector="Button.calendar-title TextBlock">
+            <Setter Property="m3:MaterialText.Style" Value="{m3:Typography TitleSmall}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="m3|MaterialSymbol.drop-arrow">
+            <Setter Property="Width" Value="20" />
+            <Setter Property="Height" Value="20" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="RenderTransform" Value="rotate(0deg)" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.2" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="m3|MaterialSymbol.drop-arrow.open">
+            <Setter Property="RenderTransform" Value="rotate(180deg)" />
+        </Style>
+        <Style Selector="TextBlock.weekday">
+            <Setter Property="m3:MaterialText.Style" Value="{m3:Typography LabelSmall}" />
+            <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurfaceVariant}}" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,4" />
+        </Style>
+
+        <Style Selector="m3|ClickableSurface.day">
+            <Setter Property="Width" Value="40" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.LargeIncreased}" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.15" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="m3|ClickableSurface.day.today">
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Primary}}" />
+            <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Primary}}" />
+        </Style>
+        <Style Selector="m3|ClickableSurface.day.selected">
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Primary}}" />
+            <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnPrimary}}" />
+        </Style>
+        <Style Selector="m3|ClickableSurface.day:disabled">
+            <Setter Property="Opacity" Value="0.38" />
+        </Style>
+        <Style Selector="TextBlock.day-number">
+            <Setter Property="m3:MaterialText.Style" Value="{m3:Typography BodyMedium}" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBlock.day-count">
+            <Setter Property="m3:MaterialText.Style" Value="{m3:Typography LabelSmall}" />
+            <Setter Property="FontSize" Value="9" />
+            <Setter Property="LineHeight" Value="11" />
+            <Setter Property="Opacity" Value="0.72" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+        </Style>
+
+        <Style Selector="m3|ClickableSurface.month">
+            <Setter Property="Height" Value="40" />
+            <Setter Property="Margin" Value="4,6" />
+            <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.LargeIncreased}" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" />
+            <Setter Property="m3:MaterialText.Style" Value="{m3:Typography BodyMedium}" />
+        </Style>
+        <Style Selector="m3|ClickableSurface.month.has-selection">
+            <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SecondaryContainer}}" />
+            <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSecondaryContainer}}" />
+        </Style>
+        <Style Selector="m3|ClickableSurface.month.current">
+            <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Primary}}" />
+            <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnPrimary}}" />
+        </Style>
+        <Style Selector="m3|ClickableSurface.month:disabled">
+            <Setter Property="Opacity" Value="0.38" />
+        </Style>
+
+        <!--  发送人  -->
+        <Style Selector="m3|InputChip.sender">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="MaxWidth" Value="300" />
+        </Style>
+        <Style Selector="Border.candidate-list">
+            <Setter Property="CornerRadius" Value="{StaticResource M3.Shape.Large}" />
+            <!--  内边距让滚动条落在圆角里面, 不被圆角裁掉  -->
+            <Setter Property="Padding" Value="0,8,4,8" />
+            <Setter Property="ClipToBounds" Value="True" />
+            <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainer}}" />
+        </Style>
+        <Style Selector="m3|ClickableSurface.candidate">
+            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" />
+        </Style>
+    </UserControl.Styles>
+
+    <Border x:Name="PanelSurface" Classes="filter-panel">
+        <Grid RowDefinitions="Auto,*,Auto">
+            <!--  标题  -->
+            <Grid Margin="20,10,8,4" ColumnDefinitions="*,Auto">
+                <TextBlock Classes="panel-title" Text="筛选" />
+                <m3:IconButton
+                    Grid.Column="1"
+                    AutomationProperties.Name="关闭筛选"
+                    Command="{Binding CloseCommand}"
+                    Symbol="Close"
+                    ToolTip.Tip="关闭" />
+            </Grid>
+
+            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="16,0,16,12" Spacing="16">
+
+                    <!--  文本  -->
+                    <StackPanel Spacing="8">
+                        <Grid Classes="section-header" ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="section" Text="文本" />
+                        </Grid>
+                        <TextBox
+                            Classes="search-field"
+                            PlaceholderText="包含的文字"
+                            Text="{Binding FilterText}"
+                            Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                            m3:MaterialTextField.LeadingIcon="{m3:Symbol Search}">
+                            <TextBox.KeyBindings>
+                                <KeyBinding Command="{Binding ApplyTextNowCommand}" Gesture="Enter" />
+                            </TextBox.KeyBindings>
+                            <m3:MaterialTextField.TrailingIcon>
+                                <m3:IconButton
+                                    Classes="xsmall"
+                                    AutomationProperties.Name="清空文本"
+                                    Command="{Binding ClearTextCommand}"
+                                    IsVisible="{Binding HasFilterText}"
+                                    Symbol="Close"
+                                    ToolTip.Tip="清空" />
+                            </m3:MaterialTextField.TrailingIcon>
+                        </TextBox>
+                    </StackPanel>
+
+                    <!--  消息类型  -->
+                    <StackPanel Spacing="8">
+                        <Grid Classes="section-header" ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="section" Text="消息类型" />
+                            <Button
+                                Grid.Column="1"
+                                Classes="section-action"
+                                Command="{Binding ClearContentKindsCommand}"
+                                Content="清除"
+                                IsVisible="{Binding HasSelectedContentKinds}"
+                                Theme="{StaticResource MaterialTextButtonTheme}" />
+                        </Grid>
+                        <ItemsControl m3:MaterialInteractiveSize.Minimum="0" ItemsSource="{Binding ContentKindOptions}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel ItemSpacing="8" LineSpacing="8" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="vm:MessageFilterKindOption">
+                                    <m3:FilterChip
+                                        Classes="kind"
+                                        Command="{Binding $parent[UserControl].((vm:MessageFilterPanelViewModel)DataContext).ToggleContentKindCommand}"
+                                        CommandParameter="{Binding}"
+                                        Content="{Binding DisplayName}"
+                                        IsSelected="{Binding IsSelected}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
+                    <!--  日期  -->
+                    <StackPanel Spacing="4">
+                        <Grid Classes="section-header" ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="section" Text="日期" />
+                            <Button
+                                Grid.Column="1"
+                                Classes="section-action"
+                                Command="{Binding ClearDatesCommand}"
+                                Content="清除"
+                                IsVisible="{Binding HasSelectedDates}"
+                                Theme="{StaticResource MaterialTextButtonTheme}" />
+                        </Grid>
+
+                        <Panel MinHeight="120" IsVisible="{Binding IsLoadingOptions}">
+                            <m3:LoadingIndicator HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Panel>
+
+                        <StackPanel IsVisible="{Binding ShowCalendar}" Spacing="2">
+                            <Grid ColumnDefinitions="*,Auto,Auto">
+                                <Button
+                                    Classes="calendar-title"
+                                    Command="{Binding ToggleMonthPickerCommand}"
+                                    Theme="{StaticResource MaterialTextButtonTheme}"
+                                    ToolTip.Tip="选择月份">
+                                    <StackPanel Orientation="Horizontal" Spacing="2">
+                                        <TextBlock Text="{Binding CalendarTitle}" />
+                                        <m3:MaterialSymbol
+                                            Classes="drop-arrow"
+                                            Classes.open="{Binding IsMonthPickerOpen}"
+                                            Symbol="ArrowDropDown" />
+                                    </StackPanel>
+                                </Button>
+                                <m3:IconButton
+                                    Grid.Column="1"
+                                    AutomationProperties.Name="上一页"
+                                    Command="{Binding ShowPreviousCommand}"
+                                    IsEnabled="{Binding CanShowPrevious}"
+                                    Symbol="ChevronLeft" />
+                                <m3:IconButton
+                                    Grid.Column="2"
+                                    AutomationProperties.Name="下一页"
+                                    Command="{Binding ShowNextCommand}"
+                                    IsEnabled="{Binding CanShowNext}"
+                                    Symbol="ChevronRight" />
+                            </Grid>
+
+                            <!--  当月的日期, 周一在前  -->
+                            <StackPanel m3:MaterialInteractiveSize.Minimum="0" IsVisible="{Binding ShowDayGrid}">
+                                <primitives:UniformGrid Columns="7">
+                                    <TextBlock Classes="weekday" Text="一" />
+                                    <TextBlock Classes="weekday" Text="二" />
+                                    <TextBlock Classes="weekday" Text="三" />
+                                    <TextBlock Classes="weekday" Text="四" />
+                                    <TextBlock Classes="weekday" Text="五" />
+                                    <TextBlock Classes="weekday" Text="六" />
+                                    <TextBlock Classes="weekday" Text="日" />
+                                </primitives:UniformGrid>
+                                <ItemsControl ItemsSource="{Binding DayCells}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <primitives:UniformGrid Columns="7" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="vm:MessageFilterDayCell">
+                                            <Panel Height="44">
+                                                <m3:ClickableSurface
+                                                    Classes="day"
+                                                    Classes.selected="{Binding IsSelected}"
+                                                    Classes.today="{Binding IsToday}"
+                                                    Command="{Binding $parent[UserControl].((vm:MessageFilterPanelViewModel)DataContext).ToggleDateCommand}"
+                                                    CommandParameter="{Binding}"
+                                                    IsEnabled="{Binding CanSelect}"
+                                                    IsVisible="{Binding !IsPlaceholder}"
+                                                    ToolTip.Tip="{Binding ToolTipText}">
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Classes="day-number" Text="{Binding DayText}" />
+                                                        <TextBlock
+                                                            Classes="day-count"
+                                                            IsVisible="{Binding HasMessages}"
+                                                            Text="{Binding CountText}" />
+                                                    </StackPanel>
+                                                </m3:ClickableSurface>
+                                            </Panel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+
+                            <!--  一年的各个月份, 用来快速跳到较远的月份  -->
+                            <ItemsControl
+                                m3:MaterialInteractiveSize.Minimum="0"
+                                IsVisible="{Binding ShowMonthGrid}"
+                                ItemsSource="{Binding MonthCells}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <primitives:UniformGrid Columns="4" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="vm:MessageFilterMonthCell">
+                                        <m3:ClickableSurface
+                                            Classes="month"
+                                            Classes.current="{Binding IsCurrent}"
+                                            Classes.has-selection="{Binding HasSelectedDays}"
+                                            Command="{Binding $parent[UserControl].((vm:MessageFilterPanelViewModel)DataContext).PickMonthCommand}"
+                                            CommandParameter="{Binding}"
+                                            Content="{Binding Label}"
+                                            IsEnabled="{Binding HasMessages}"
+                                            ToolTip.Tip="{Binding ToolTipText}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!--  发送人 (群聊)  -->
+                    <StackPanel IsVisible="{Binding SupportsSenderFilter}" Spacing="8">
+                        <Grid Classes="section-header" ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="section" Text="发送人" />
+                            <Button
+                                Grid.Column="1"
+                                Classes="section-action"
+                                Command="{Binding ClearSendersCommand}"
+                                Content="清除"
+                                IsVisible="{Binding HasSelectedSenders}"
+                                Theme="{StaticResource MaterialTextButtonTheme}" />
+                        </Grid>
+
+                        <TextBox
+                            Classes="search-field"
+                            PlaceholderText="昵称或 QQ 号, 空格分隔多个"
+                            Text="{Binding SenderSearchText}"
+                            Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                            m3:MaterialTextField.LeadingIcon="{m3:Symbol PersonSearch}">
+                            <TextBox.KeyBindings>
+                                <KeyBinding Command="{Binding SubmitSenderSearchCommand}" Gesture="Enter" />
+                            </TextBox.KeyBindings>
+                            <m3:MaterialTextField.TrailingIcon>
+                                <m3:IconButton
+                                    Classes="xsmall"
+                                    AutomationProperties.Name="按号码添加"
+                                    Command="{Binding AddManualSendersCommand}"
+                                    IsVisible="{Binding CanAddManualSenders}"
+                                    Symbol="PersonAdd"
+                                    ToolTip.Tip="按号码添加" />
+                            </m3:MaterialTextField.TrailingIcon>
+                        </TextBox>
+
+                        <ItemsControl
+                            m3:MaterialInteractiveSize.Minimum="0"
+                            IsVisible="{Binding HasSelectedSenders}"
+                            ItemsSource="{Binding SelectedSenders}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel ItemSpacing="8" LineSpacing="8" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="models:MessageSenderFilterOption">
+                                    <m3:InputChip
+                                        Classes="sender"
+                                        Command="{Binding $parent[UserControl].((vm:MessageFilterPanelViewModel)DataContext).RemoveSenderCommand}"
+                                        CommandParameter="{Binding}"
+                                        IsSelected="True"
+                                        ToolTip.Tip="{Binding DisplayText}">
+                                        <m3:InputChip.Avatar>
+                                            <Panel Width="24" Height="24">
+                                                <Border Classes="avatar-placeholder" />
+                                                <controls:AvatarImage SourceUrl="{Binding AvatarUrl}" Stretch="UniformToFill" />
+                                            </Panel>
+                                        </m3:InputChip.Avatar>
+                                        <m3:InputChip.TrailingIcon>
+                                            <m3:MaterialSymbol Symbol="Close" />
+                                        </m3:InputChip.TrailingIcon>
+                                        <controls:UserTextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
+                                    </m3:InputChip>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <Panel MinHeight="72" IsVisible="{Binding IsLoadingOptions}">
+                            <m3:LoadingIndicator HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Panel>
+
+                        <Border
+                            Classes="candidate-list"
+                            MaxHeight="300"
+                            IsVisible="{Binding ShowSenderCandidates}">
+                            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                                <ItemsControl ItemsSource="{Binding SenderCandidates}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="models:MessageSenderFilterOption">
+                                            <m3:ClickableSurface
+                                                Classes="candidate"
+                                                Command="{Binding $parent[UserControl].((vm:MessageFilterPanelViewModel)DataContext).AddSenderCommand}"
+                                                CommandParameter="{Binding}">
+                                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                                    <Panel Width="32" Height="32">
+                                                        <Border Classes="avatar-placeholder" />
+                                                        <controls:AvatarImage SourceUrl="{Binding AvatarUrl}" Stretch="UniformToFill" />
+                                                    </Panel>
+                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                        <controls:UserTextBlock
+                                                            Classes="body"
+                                                            Text="{Binding DisplayName}"
+                                                            TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock
+                                                            Classes="sub"
+                                                            Text="{Binding DisplayId}"
+                                                            TextTrimming="CharacterEllipsis" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </m3:ClickableSurface>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Border>
+
+                        <TextBlock
+                            Margin="4,0"
+                            Classes="sub"
+                            IsVisible="{Binding ShowNoSenderMatch}"
+                            Text="没有匹配的成员" />
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!--  底部  -->
+            <Grid
+                Grid.Row="2"
+                Margin="20,4,12,12"
+                ColumnDefinitions="*,Auto">
+                <StackPanel
+                    VerticalAlignment="Center"
+                    IsVisible="{Binding IsApplying}"
+                    Orientation="Horizontal"
+                    Spacing="8">
+                    <m3:CircularProgressIndicator
+                        Width="16"
+                        Height="16"
+                        IsIndeterminate="True"
+                        StrokeWidth="2" />
+                    <TextBlock Classes="label" Text="正在加载" />
+                </StackPanel>
+                <Button
+                    Grid.Column="1"
+                    m3:MaterialButton.Icon="{m3:Symbol FilterListOff}"
+                    Command="{Binding ClearAllCommand}"
+                    Content="清空全部"
+                    IsEnabled="{Binding HasAnyCondition}"
+                    Theme="{StaticResource MaterialTextButtonTheme}" />
+            </Grid>
+        </Grid>
+    </Border>
+</UserControl>

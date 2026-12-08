@@ -1,89 +1,118 @@
-<u:UrsaWindow xmlns="https://github.com/avaloniaui"
-              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-              xmlns:vm="using:QQDatabaseExplorer.ViewModels"
-              xmlns:u="https://irihi.tech/ursa"
-              mc:Ignorable="d"
-              x:Class="QQDatabaseExplorer.Views.PCQQKeyDumpWindow"
-              x:DataType="vm:PCQQKeyDumpWindowViewModel"
-              Title="登录PCQQ自动获取Key"
-              Width="860"
-              Height="560"
-              MinWidth="620"
-              MinHeight="420"
-              Padding="0,32,0,0"
-              WindowStartupLocation="CenterOwner"
-              Background="#FFF7F7F7"
-              FontFamily="{DynamicResource DefaultFontFamily}">
+<Window
+    x:Class="QQDatabaseExplorer.Views.PCQQKeyDumpWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:QQDatabaseExplorer.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vm="using:QQDatabaseExplorer.ViewModels"
+    Title="登录 PCQQ 获取密钥"
+    Width="860"
+    Height="580"
+    MinWidth="620"
+    MinHeight="440"
+    d:DesignHeight="580"
+    d:DesignWidth="860"
+    x:DataType="vm:PCQQKeyDumpWindowViewModel"
+    Classes="m3-window"
+    WindowStartupLocation="CenterOwner"
+    mc:Ignorable="d">
 
-    <u:UrsaWindow.LeftContent>
-        <Border Width="96" Height="32" IsHitTestVisible="False" Opacity="0" />
-    </u:UrsaWindow.LeftContent>
-
-    <u:UrsaWindow.TitleBarContent>
-        <Grid Height="32" IsHitTestVisible="False">
-            <TextBlock
-                HorizontalAlignment="Center"
-                VerticalAlignment="Center"
-                FontSize="13"
-                FontWeight="SemiBold"
-                Foreground="#222"
-                Text="登录PCQQ自动获取Key"
-                TextAlignment="Center" />
-        </Grid>
-    </u:UrsaWindow.TitleBarContent>
-
-    <Grid RowDefinitions="Auto * Auto" Margin="14,12,14,14" RowSpacing="10">
-        <Grid ColumnDefinitions="Auto * Auto Auto" ColumnSpacing="8">
-            <TextBlock
-                VerticalAlignment="Center"
-                Text="PCQQ路径:" />
-            <TextBox
-                Grid.Column="1"
-                Text="{Binding QQFilePath}"
-                PlaceholderText="可选, 不填时使用默认搜索路径" />
-            <Button
-                Grid.Column="2"
-                Content="开始"
-                Command="{Binding StartCommand}" />
-            <Button
-                Grid.Column="3"
-                Content="停止"
-                Command="{Binding StopCommand}" />
-        </Grid>
-
-        <TextBox
-            Grid.Row="1"
-            Name="LogTextBox"
-            Text="{Binding LogText}"
-            IsReadOnly="True"
-            AcceptsReturn="True"
-            TextWrapping="NoWrap"
-            HorizontalAlignment="Stretch"
-            VerticalAlignment="Stretch"
-            HorizontalContentAlignment="Left"
-            VerticalContentAlignment="Top"
-            ScrollViewer.HorizontalScrollBarVisibility="Auto"
-            ScrollViewer.VerticalScrollBarVisibility="Auto"
-            FontFamily="Consolas, Cascadia Mono, Microsoft YaHei UI"
-            FontSize="12"
-            Foreground="#222"
-            Padding="8" />
-
-        <DockPanel Grid.Row="2">
-            <TextBlock
-                DockPanel.Dock="Left"
-                VerticalAlignment="Center"
-                Foreground="#666"
-                Text="{Binding StatusText}" />
-            <StackPanel
-                DockPanel.Dock="Right"
-                Orientation="Horizontal"
-                HorizontalAlignment="Right"
-                Spacing="8">
-                <Button Content="关闭" Command="{Binding CloseCommand}" />
+    <Grid RowDefinitions="48,*">
+        <!--  ===== 标题栏 =====  -->
+        <Border Background="Transparent" WindowDecorationProperties.ElementRole="TitleBar" />
+        <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Classes="window-title-group">
+                <m3:MaterialSymbol
+                    Width="20"
+                    Height="20"
+                    VerticalAlignment="Center"
+                    Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Primary}}"
+                    Symbol="Key" />
+                <TextBlock Classes="window-title" Text="{Binding $parent[Window].Title}" />
             </StackPanel>
-        </DockPanel>
+            <controls:CaptionButtons Grid.Column="1" />
+        </Grid>
+
+        <!--  ===== 内容 =====  -->
+        <Border Grid.Row="1" Classes="tool-pane">
+            <Grid RowDefinitions="Auto,*,Auto" RowSpacing="16">
+                <TextBox
+                    Classes="field"
+                    PlaceholderText="可选, 不填时使用默认搜索路径"
+                    Text="{Binding QQFilePath}"
+                    Theme="{StaticResource MaterialOutlinedTextFieldTheme}"
+                    m3:MaterialTextField.Label="PCQQ 路径">
+                    <m3:MaterialTextField.TrailingIcon>
+                        <m3:IconButton
+                            Classes="xsmall"
+                            Click="BrowseQQ_Click"
+                            Symbol="FolderOpen"
+                            ToolTip.Tip="选择 QQ.exe" />
+                    </m3:MaterialTextField.TrailingIcon>
+                </TextBox>
+
+                <!--  日志, 没有选中文字时保持滚动到底  -->
+                <Border Grid.Row="1" Classes="output-area">
+                    <Panel>
+                        <ScrollViewer
+                            x:Name="LogScrollViewer"
+                            HorizontalScrollBarVisibility="Auto"
+                            VerticalScrollBarVisibility="Auto">
+                            <SelectableTextBlock
+                                x:Name="LogTextBlock"
+                                Classes="output-text"
+                                FontFamily="{DynamicResource MonospaceFontFamily}"
+                                Text="{Binding LogText}"
+                                TextWrapping="NoWrap" />
+                        </ScrollViewer>
+                        <m3:IconButton
+                            Margin="0,6,6,0"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Top"
+                            Click="CopyLog_Click"
+                            IsVisible="{Binding LogText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                            Symbol="ContentCopy"
+                            Theme="{StaticResource MaterialTonalIconButtonTheme}"
+                            ToolTip.Tip="复制全部" />
+                    </Panel>
+                </Border>
+
+                <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
+                    <StackPanel
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal"
+                        Spacing="10">
+                        <m3:LoadingIndicator
+                            Width="32"
+                            Height="32"
+                            IsVisible="{Binding IsRunning}" />
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            Classes="sub"
+                            Text="{Binding StatusText}" />
+                    </StackPanel>
+                    <StackPanel
+                        Grid.Column="1"
+                        Orientation="Horizontal"
+                        Spacing="8">
+                        <Button
+                            Command="{Binding CloseCommand}"
+                            Content="关闭"
+                            Theme="{StaticResource MaterialTextButtonTheme}" />
+                        <Button
+                            Command="{Binding StopCommand}"
+                            Content="停止"
+                            Theme="{StaticResource MaterialTonalButtonTheme}"
+                            m3:MaterialButton.Icon="{m3:Symbol Stop}" />
+                        <Button
+                            Command="{Binding StartCommand}"
+                            Content="开始"
+                            m3:MaterialButton.Icon="{m3:Symbol PlayArrow}" />
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </Border>
     </Grid>
-</u:UrsaWindow>
+</Window>

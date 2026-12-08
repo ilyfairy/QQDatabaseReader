@@ -91,7 +91,6 @@ public sealed record ChatExportContentOptions(
 public enum ChatExportFormat
 {
     Html,
-    Mhtml,
     Markdown,
     Json,
 }
@@ -160,7 +159,9 @@ public sealed record ChatExportMessage(
     IReadOnlyList<ChatExportReaction> Reactions,
     IReadOnlyList<ChatExportMessage> ForwardedMessages,
     ChatExportSystemHint? SystemHint,
-    ChatExportRawMessage Raw);
+    ChatExportRawMessage Raw,
+    // 数据库所属账号 (本人) 发的, 查看器里靠右显示. 只在为 true 时写出, 导出文件更小; 旧导出没有这个字段, 读作 false
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool IsOwn = false);
 
 public sealed record ChatExportParticipantRef(
     string Key,

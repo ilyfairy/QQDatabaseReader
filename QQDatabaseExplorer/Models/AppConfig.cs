@@ -72,6 +72,11 @@ public class QQNTDatabaseConfig
     /// SQLCipher 的 HMAC 算法, 这一组数据库共用. 为空表示 HMAC_SHA1 (旧配置没有这一项)
     /// </summary>
     public QQNtHmacAlgorithm? CipherHmacAlgorithm { get; set; }
+
+    /// <summary>
+    /// 本人 QQ 号, 可选. 为空时自动识别; 填了就以它为准 (换成 nt_uid 后判断哪些消息是自己发的)
+    /// </summary>
+    public string? SelfUin { get; set; }
 }
 
 public enum QQNtHmacAlgorithm
@@ -117,6 +122,9 @@ public class PCQQDatabaseConfig
     public string? InfoDbKey { get; set; }
 
     public string? DataPath { get; set; }
+
+    /// <summary>本人 QQ 号, 可选. 为空时从路径或消息自动识别</summary>
+    public string? SelfUin { get; set; }
 }
 
 public class AndroidMobileQQDatabaseConfig
@@ -146,6 +154,9 @@ public class IcalinguaDatabaseConfig
     public string? DatabasePath { get; set; }
 
     public string? DataPath { get; set; }
+
+    /// <summary>本人 QQ 号, 可选. 为空时取库文件名 eqq&lt;号码&gt;.db 里的号码</summary>
+    public string? SelfUin { get; set; }
 }
 
 [JsonSourceGenerationOptions(

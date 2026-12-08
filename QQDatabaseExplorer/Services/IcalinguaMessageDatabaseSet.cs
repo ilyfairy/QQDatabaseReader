@@ -270,6 +270,15 @@ public sealed class IcalinguaMessageDatabaseSet : IDisposable
         return message is null ? null : WrapMessage(database, message);
     }
 
+    /// <summary>消息来源库的本人 QQ 号 (按合并后的消息 ID 找来源库); 不知道为 0</summary>
+    public uint GetSelfUin(long messageId)
+    {
+        var entry = _idMapper.Decode(messageId).DatabaseIndex is { } databaseIndex
+            ? GetDatabaseByIndex(databaseIndex)
+            : _databases.Count == 1 ? _databases[0] : null;
+        return entry?.SelfUin ?? 0;
+    }
+
     private IcalinguaMessageDatabaseEntry? GetDatabaseByIndex(int databaseIndex)
     {
         return databaseIndex >= 0 && databaseIndex < _databases.Count
@@ -318,4 +327,10 @@ public sealed record IcalinguaMessageDatabaseEntry(
     int Index,
     IcalinguaMessageReader Reader,
     DatabaseConfig Config,
-    string? DataPath);
+    string? DataPath)
+{
+    /// <summary>本人 QQ 号: 配置里填的, 否则取库文件名里的号码; 不知道为 0</summary>
+    public uint SelfUin { get; } = PreparedDatabaseConfigLoader.ParseSelfUin(Config.Icalingua?.SelfUin) is var configured and not 0
+        ? configured
+        : Reader.SelfUin;
+}
